@@ -10,6 +10,7 @@ import {
   getLangText,
   scaled,
   sessionExercises,
+  weekIntensityLabel,
 } from "./data/exercises";
 import {
   isStandalonePwa,
@@ -85,15 +86,26 @@ function shortKindLabel(kind: DayPlan["kind"], lang: Lang): string {
 }
 
 function formatExercisePrescription(ex: Exercise, lang: Lang): string {
-  if (ex.mode === "hold") {
-    const secs = ex.holdSeconds ?? 5;
-    const dur = secs >= 60 ? `${Math.round(secs / 60)} min` : `${secs}s`;
-    return ex.sets > 1 ? `${ex.sets} × ${dur}` : dur;
+  const base =
+    ex.mode === "hold"
+      ? (() => {
+          const secs = ex.holdSeconds ?? 5;
+          const dur = secs >= 60 ? `${Math.round(secs / 60)} min` : `${secs}s`;
+          return ex.sets > 1 ? `${ex.sets} × ${dur}` : dur;
+        })()
+      : (() => {
+          const repsLabel = lang === "fr" ? "rép." : "reps";
+          return ex.sets > 1
+            ? `${ex.sets} × ${ex.reps ?? 10} ${repsLabel}`
+            : `${ex.reps ?? 10} ${repsLabel}`;
+        })();
+
+  if (ex.sets > 1 && ex.restSeconds > 0) {
+    return lang === "fr"
+      ? `${base} · ${ex.restSeconds}s repos`
+      : `${base} · ${ex.restSeconds}s rest`;
   }
-  const repsLabel = lang === "fr" ? "rép." : "reps";
-  return ex.sets > 1
-    ? `${ex.sets} × ${ex.reps ?? 10} ${repsLabel}`
-    : `${ex.reps ?? 10} ${repsLabel}`;
+  return base;
 }
 
 export default function App() {
@@ -593,7 +605,7 @@ export default function App() {
         {/* Week selector (7x2 grid) + weekly progress bar */}
         <section className="rounded-2xl bg-slate-800/40 border border-slate-800 p-3.5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-slate-300 font-semibold">
                 {lang === "fr" ? `Semaine ${week}` : `Week ${week}`}
               </span>
@@ -601,10 +613,13 @@ export default function App() {
                 {week % 2 === 1
                   ? lang === "fr"
                     ? "Variante"
-                    : "Variety week"
+                    : "Variety"
                   : lang === "fr"
                     ? "Base"
-                    : "Base week"}
+                    : "Base"}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
+                {weekIntensityLabel(week, lang)}
               </span>
             </div>
             <span className="text-emerald-400 font-semibold tabular-nums">

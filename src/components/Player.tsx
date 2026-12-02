@@ -554,7 +554,7 @@ export function Player({
                 <span>
                   {lang === "fr" ? `Série ${set} sur ${ex.sets}` : `Set ${set} of ${ex.sets}`}
                 </span>
-                {ex.id === "side-plank" && (
+                {ex.alternateSides && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs">
                     {set % 2 === 1
                       ? lang === "fr"
@@ -643,6 +643,17 @@ export function Player({
               {lang === "fr"
                 ? `Environ ${ex.reps} répétitions lentes, à votre rythme`
                 : `About ${ex.reps} slow repetitions, at your own pace`}
+            </p>
+          )}
+          {phase === "rest" && ex.alternateSides && (
+            <p className="text-sky-300 text-sm font-medium text-center">
+              {set % 2 === 1
+                ? lang === "fr"
+                  ? "Passez sur le côté droit"
+                  : "Switch to right side"
+                : lang === "fr"
+                  ? "Passez sur le côté gauche"
+                  : "Switch to left side"}
             </p>
           )}
         </div>

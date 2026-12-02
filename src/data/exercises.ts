@@ -12,6 +12,8 @@ export type Exercise = {
   tip: string;
   /** True when one set covers both sides and position must change halfway. */
   switchSide?: boolean;
+  /** True when sets alternate right (odd) and left (even) sides. */
+  alternateSides?: boolean;
 };
 
 export const EXERCISES: Record<string, Exercise> = {
@@ -35,7 +37,7 @@ export const EXERCISES: Record<string, Exercise> = {
     name: "Dead bug",
     mode: "reps",
     sets: 2,
-    reps: 8,
+    reps: 9,
     restSeconds: 30,
     steps: [
       "Lie on your back. Lift both legs: knees directly above hips, lower legs parallel to the floor (two L shapes).",
@@ -68,6 +70,7 @@ export const EXERCISES: Record<string, Exercise> = {
     sets: 4,
     holdSeconds: 10,
     restSeconds: 20,
+    alternateSides: true,
     steps: [
       "Lie on your right side, knees bent, one on top of the other.",
       "Prop yourself up on your right forearm, elbow under the shoulder.",
@@ -96,7 +99,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "pelvic-tilt",
     name: "Pelvic tilt",
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 12,
     restSeconds: 15,
     steps: [
@@ -111,7 +114,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "bridge",
     name: "Bridge",
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 12,
     restSeconds: 30,
     steps: [
@@ -125,7 +128,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "chair-squat",
     name: "Chair squat",
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 10,
     restSeconds: 45,
     steps: [
@@ -139,8 +142,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "wall-pushup",
     name: "Wall push-up",
     mode: "reps",
-    sets: 1,
-    reps: 12,
+    sets: 2,
+    reps: 10,
     restSeconds: 30,
     steps: [
       "Stand facing a wall, arm's length away, hands on the wall at shoulder height.",
@@ -153,8 +156,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "calf-raise",
     name: "Standing calf raise",
     mode: "reps",
-    sets: 1,
-    reps: 15,
+    sets: 2,
+    reps: 12,
     restSeconds: 30,
     steps: [
       "Stand behind a chair, hands on its back for balance.",
@@ -166,8 +169,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "wall-angel",
     name: "Wall angel",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 20,
     steps: [
       "Stand with your back flat against a wall, feet a small step forward.",
@@ -180,7 +183,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "belly-breath",
     name: "Belly breathing",
     mode: "hold",
-    sets: 5,
+    sets: 6,
     holdSeconds: 15,
     restSeconds: 15,
     steps: [
@@ -195,7 +198,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "glute-squeeze",
     name: "Lying buttock squeeze",
     mode: "hold",
-    sets: 6,
+    sets: 8,
     holdSeconds: 10,
     restSeconds: 10,
     steps: [
@@ -209,8 +212,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "standing-side-reach",
     name: "Standing side reach",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 20,
     steps: [
       "Stand tall, feet hip-width, one arm stretched overhead, the other hand on your hip.",
@@ -223,8 +226,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "plank-shoulder-taps",
     name: "Plank shoulder taps",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 30,
     steps: [
       "Get into the knee plank: on forearms is fine, or hands if that is easier to balance.",
@@ -237,7 +240,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "seated-knee-lift",
     name: "Seated knee lift",
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 12,
     restSeconds: 20,
     steps: [
@@ -251,8 +254,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "foot-lifts",
     name: "Small foot lifts",
     mode: "reps",
-    sets: 1,
-    reps: 8,
+    sets: 2,
+    reps: 12,
     restSeconds: 30,
     steps: [
       "Lie on your back, knees above hips, lower legs parallel to the floor.",
@@ -265,8 +268,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "good-morning",
     name: "Standing hip hinge",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 30,
     steps: [
       "Stand tall, feet hip-width, hands crossed over your chest (or one hand on a chair back for balance).",
@@ -292,7 +295,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "toe-taps",
     name: "Toe taps",
     mode: "reps",
-    sets: 2,
+    sets: 3,
     reps: 10,
     restSeconds: 30,
     steps: [
@@ -307,8 +310,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "heel-slides",
     name: "Heel slides",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 30,
     steps: [
       "Lie on your back, knees bent, feet flat, arms alongside your body.",
@@ -320,30 +323,30 @@ export const EXERCISES: Record<string, Exercise> = {
   clamshell: {
     id: "clamshell",
     name: "Clamshell",
-    switchSide: true,
+    alternateSides: true,
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 12,
     restSeconds: 20,
     steps: [
       "Lie on your right side, knees bent, one on top of the other, heels together.",
       "Keeping the feet touching, lift the top knee like a clam opening, without rolling the hips backward.",
-      "Lower slowly. One set, then the app cues you halfway through to switch sides.",
+      "Lower slowly. Alternate sides with each set: set 1 on the right, set 2 on the left.",
     ],
     tip: "Strengthens the hips, which steadies everything above them.",
   },
   "side-leg-lift": {
     id: "side-leg-lift",
     name: "Side-lying leg lift",
-    switchSide: true,
+    alternateSides: true,
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 20,
     steps: [
       "Lie on your right side, body in a straight line, bottom knee slightly bent for balance.",
       "Lift the top straight leg toward the ceiling, about 30 centimeters, without rolling the hips.",
-      "Lower slowly. Do half the repetitions on the right, half on the left.",
+      "Lower slowly. Alternate sides with each set: set 1 on the right, set 2 on the left.",
     ],
     tip: "Small height, big effect. Slow is what counts.",
   },
@@ -351,7 +354,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "donkey-kick",
     name: "Donkey kick",
     mode: "reps",
-    sets: 1,
+    sets: 2,
     reps: 10,
     restSeconds: 30,
     steps: [
@@ -365,7 +368,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "wall-sit",
     name: "Wall sit",
     mode: "hold",
-    sets: 2,
+    sets: 4,
     holdSeconds: 20,
     restSeconds: 40,
     steps: [
@@ -379,8 +382,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "standing-march",
     name: "Standing march",
     mode: "reps",
-    sets: 1,
-    reps: 20,
+    sets: 2,
+    reps: 16,
     restSeconds: 20,
     steps: [
       "Stand tall, hands lightly on the back of a chair for balance if needed.",
@@ -393,8 +396,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "cat-cow",
     name: "Cat-cow stretch",
     mode: "reps",
-    sets: 1,
-    reps: 8,
+    sets: 2,
+    reps: 12,
     restSeconds: 15,
     steps: [
       "On your hands and knees, hands under shoulders, knees under hips.",
@@ -408,8 +411,8 @@ export const EXERCISES: Record<string, Exercise> = {
     id: "seated-twist",
     name: "Seated torso twist",
     mode: "reps",
-    sets: 1,
-    reps: 10,
+    sets: 2,
+    reps: 12,
     restSeconds: 20,
     steps: [
       "Sit tall on a sturdy chair, feet flat, arms crossed over your chest.",
@@ -575,7 +578,7 @@ export const FR: Record<string, { name: string; tip: string; steps: string[] }> 
     steps: [
       "Allongé sur le côté droit, genoux pliés, l'un sur l'autre, talons jointifs.",
       "Pieds restant en contact, levez le genou du dessus comme un coquillage qui s'ouvre, sans faire rouler le bassin en arrière.",
-      "Redescendez lentement. Faites la moitié des répétitions de chaque côté.",
+      "Redescendez lentement. Alternez les côtés à chaque série : série 1 à droite, série 2 à gauche.",
     ],
   },
   "side-leg-lift": {
@@ -584,7 +587,7 @@ export const FR: Record<string, { name: string; tip: string; steps: string[] }> 
     steps: [
       "Allongé sur le côté, corps aligné, genou du dessous légèrement plié pour l'équilibre.",
       "Levez la jambe du dessus, tendue, d'environ 30 centimètres, sans faire rouler les hanches.",
-      "Redescendez lentement. Moitié des répétitions à droite, moitié à gauche.",
+      "Redescendez lentement. Alternez les côtés à chaque série : série 1 à droite, série 2 à gauche.",
     ],
   },
   "donkey-kick": {
@@ -754,26 +757,60 @@ export function sessionExercises(kind: ActiveKind, week: number): Exercise[] {
   return [];
 }
 
-const FIXED_HOLD_IDS = new Set(["walk", "stretch", "belly-breath"]);
+const FIXED_DURATION_IDS = new Set(["walk", "stretch"]);
 
-// Progression: week 1-2 baseline, then +1 rep or +5s (+1s for pull-ins) per week, capped.
+// Progression across weeks 1-14: steady volume/hold increases plus tighter rest intervals.
 export function scaled(ex: Exercise, week: number): Exercise {
-  if (week <= 2 || FIXED_HOLD_IDS.has(ex.id)) return ex;
-  const step = Math.min(week - 2, 8);
-  if (ex.mode === "hold") {
-    const caps: Record<string, number> = {
-      "knee-plank": 30,
-      "side-plank": 30,
-      "pull-in": 10,
-      "wall-sit": 45,
-      "glute-squeeze": 20,
-    };
-    const inc = ex.id === "pull-in" ? 1 : 5;
-    const grown = (ex.holdSeconds ?? 5) + inc * step;
-    const capped = caps[ex.id] !== undefined ? Math.min(grown, caps[ex.id]) : grown;
-    return { ...ex, holdSeconds: capped };
+  if (week <= 1 || FIXED_DURATION_IDS.has(ex.id)) return ex;
+  const w = week - 1; // 1..13
+
+  let restSeconds = ex.restSeconds;
+  if (ex.id !== "pull-in" && ex.id !== "belly-breath" && ex.restSeconds > 15) {
+    const trim = week >= 11 ? 10 : week >= 6 ? 5 : 0;
+    restSeconds = Math.max(15, ex.restSeconds - trim);
   }
-  return { ...ex, reps: (ex.reps ?? 10) + step };
+
+  if (ex.mode === "hold") {
+    if (ex.id === "belly-breath") {
+      return { ...ex, holdSeconds: Math.min(20, 15 + Math.floor(w / 3)) };
+    }
+    if (ex.id === "pull-in") {
+      return { ...ex, holdSeconds: Math.min(12, 5 + Math.ceil(w / 2)), restSeconds };
+    }
+    if (ex.id === "knee-plank") {
+      return { ...ex, holdSeconds: Math.min(45, 15 + Math.round((w * 30) / 13)), restSeconds };
+    }
+    if (ex.id === "side-plank") {
+      return { ...ex, holdSeconds: Math.min(40, 10 + Math.round((w * 30) / 13)), restSeconds };
+    }
+    if (ex.id === "wall-sit") {
+      return { ...ex, holdSeconds: Math.min(50, 20 + Math.round((w * 30) / 13)), restSeconds };
+    }
+    if (ex.id === "glute-squeeze") {
+      return { ...ex, holdSeconds: Math.min(22, 10 + Math.round((w * 12) / 13)), restSeconds };
+    }
+    return { ...ex, restSeconds };
+  }
+
+  const extraReps = Math.round((w * 7) / 13);
+  return {
+    ...ex,
+    reps: (ex.reps ?? 10) + extraReps,
+    restSeconds,
+  };
+}
+
+export function weekIntensityLabel(week: number, lang: Lang): string {
+  if (week <= 2) return lang === "fr" ? "Fondation" : "Foundation";
+  if (week <= 5) return lang === "fr" ? "Progression" : "Building";
+  if (week <= 10) {
+    return lang === "fr"
+      ? "Intermédiaire · repos plus courts"
+      : "Intermediate · shorter rests";
+  }
+  return lang === "fr"
+    ? "Avancé · intensité max"
+    : "Advanced · peak holds & pace";
 }
 
 export function fmtClock(sec: number): string {
