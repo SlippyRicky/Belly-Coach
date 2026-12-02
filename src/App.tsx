@@ -267,6 +267,7 @@ export default function App() {
   }, []);
 
   const toggleLang = useCallback(() => {
+    setVoiceStatus("");
     setLang((prev) => {
       const next: Lang = prev === "en" ? "fr" : "en";
       try {
@@ -338,17 +339,19 @@ export default function App() {
       return;
     }
     const synth = window.speechSynthesis;
+    const countForLang = () =>
+      synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)).length;
     const report = (n: number) =>
       setVoiceStatus(
         n === 0
           ? lang === "fr"
-            ? "⚠️ Moteur détecté mais 0 voix trouvée. Mettez à jour « Services vocaux Google » ou ouvrez dans Chrome."
-            : "⚠️ Engine present but 0 voice found. Update Google Speech Services, or test in Chrome."
+            ? "⚠️ Moteur détecté mais 0 voix française trouvée. Mettez à jour « Services vocaux Google » ou ouvrez dans Chrome."
+            : "⚠️ Engine present but 0 English voice found. Update Google Speech Services, or test in Chrome."
           : lang === "fr"
-            ? `✅ Moteur OK, ${n} voix détectée(s). Si rien ne sort, montez le volume MÉDIA.`
-            : `✅ Engine OK, ${n} voice(s) found. If you hear nothing, raise the MEDIA volume.`
+            ? `✅ Moteur OK, ${n} voix française(s) disponible(s). Si rien ne sort, montez le volume MÉDIA.`
+            : `✅ Engine OK, ${n} English voice(s) available. If you hear nothing, raise the MEDIA volume.`
       );
-    const initialCount = synth.getVoices().length;
+    const initialCount = countForLang();
     if (initialCount > 0) {
       report(initialCount);
     } else {
@@ -358,14 +361,14 @@ export default function App() {
         () => {
           if (done) return;
           done = true;
-          report(synth.getVoices().length);
+          report(countForLang());
         },
         { once: true }
       );
       window.setTimeout(() => {
         if (!done) {
           done = true;
-          report(synth.getVoices().length);
+          report(countForLang());
         }
       }, 3000);
     }
@@ -420,6 +423,19 @@ export default function App() {
   const playerExercises = useMemo(
     () => sessionExercises(activeKind, week).map((e) => scaled(e, week)),
     [activeKind, week]
+  );
+
+  const langVoices = useMemo(
+    () =>
+      voices
+        .filter((v) => v.lang.toLowerCase().startsWith(lang))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [voices, lang]
+  );
+
+  const selectedVoiceValue = useMemo(
+    () => (langVoices.some((v) => v.name === voiceName) ? voiceName : ""),
+    [langVoices, voiceName]
   );
 
   const estimatedMinutes = Math.max(
@@ -571,14 +587,16 @@ export default function App() {
               </p>
             )}
 
-            {voices.length > 0 && (
+            {langVoices.length > 0 && (
               <div className="flex flex-col gap-1.5 text-sm">
                 <label htmlFor="voice-select" className="text-slate-300 text-xs font-medium">
-                  {lang === "fr" ? "Voix du coach" : "Coach's voice"}
+                  {lang === "fr"
+                    ? `Voix du coach (${langVoices.length} en français)`
+                    : `Coach's voice (${langVoices.length} in English)`}
                 </label>
                 <select
                   id="voice-select"
-                  value={voiceName}
+                  value={selectedVoiceValue}
                   onChange={(e) => {
                     chooseVoice(e.target.value);
                     setVoiceStatus(
@@ -593,11 +611,11 @@ export default function App() {
                 >
                   <option value="">
                     {lang === "fr"
-                      ? "Automatique (selon la langue)"
-                      : "Automatic (matches language)"}
+                      ? "Automatique (français)"
+                      : "Automatic (English)"}
                   </option>
-                  {voices.map((v) => (
-                    <option key={v.name} value={v.name}>
+                  {langVoices.map((v) => (
+                    <option key={`${v.name}-${v.lang}`} value={v.name}>
                       {v.name} ({v.lang})
                     </option>
                   ))}
