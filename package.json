@@ -1,10 +1,12 @@
 {
   "name": "belly-coach",
+  "description": "Hands-free 15-minute daily core routine Progressive Web App",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

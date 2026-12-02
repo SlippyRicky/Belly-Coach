@@ -122,7 +122,12 @@ export default function App() {
   const [completed, setCompleted] = useState<Record<string, boolean>>(() => {
     try {
       const c = localStorage.getItem("bc-completed");
-      return c ? JSON.parse(c) : {};
+      if (!c) return {};
+      const parsed: unknown = JSON.parse(c);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, boolean>;
+      }
+      return {};
     } catch {
       return {};
     }
