@@ -5,5 +5,13 @@
 html,
 body {
   background-color: #0f172a;
+  color: #ffffff;
+  min-height: 100dvh;
   overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+select {
+  touch-action: manipulation;
 }
