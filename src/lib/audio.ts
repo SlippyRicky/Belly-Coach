@@ -135,6 +135,25 @@ export function speechSupported(): boolean {
   }
 }
 
+function scoreVoice(v: SpeechSynthesisVoice, lang: Lang, online: boolean): number {
+  const vLang = v.lang.toLowerCase();
+  if (!vLang.startsWith(lang)) return -1;
+
+  let score = 0;
+  if (lang === "en" && /^en-(gb|us)\b/i.test(v.lang)) score += 20;
+  if (lang === "fr" && /^fr-(fr|ca)\b/i.test(v.lang)) score += 20;
+
+  const name = v.name.toLowerCase();
+  if (/natural|neural|online|wavenet|chirp/.test(name)) score += 30;
+  if (name.includes("google")) score += 18;
+  if (name.includes("samsung")) score -= 5;
+
+  if (!online && v.localService) score += 40;
+  if (online && !v.localService) score += 8;
+
+  return score;
+}
+
 function pickVoice(voices: SpeechSynthesisVoice[], lang: Lang): SpeechSynthesisVoice | undefined {
   if (preferredVoiceName) {
     const manual = voices.find((v) => v.name === preferredVoiceName);
@@ -146,34 +165,34 @@ function pickVoice(voices: SpeechSynthesisVoice[], lang: Lang): SpeechSynthesisV
     }
   }
 
-  if (lang === "fr") {
-    return (
-      voices.find((v) => /fr-(FR|CA|BE|CH)/i.test(v.lang) && v.localService) ||
-      voices.find((v) => /fr-(FR|CA|BE|CH)/i.test(v.lang)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("fr") && v.localService) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith("fr")) ||
-      voices[0]
-    );
+  const online = typeof navigator === "undefined" ? true : navigator.onLine !== false;
+  let best: SpeechSynthesisVoice | undefined;
+  let bestScore = -1;
+
+  for (const v of voices) {
+    const s = scoreVoice(v, lang, online);
+    if (s > bestScore) {
+      bestScore = s;
+      best = v;
+    }
   }
 
-  return (
-    voices.find((v) => /en-(GB|US)/i.test(v.lang) && v.localService) ||
-    voices.find((v) => /en-(GB|US)/i.test(v.lang)) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith("en") && v.localService) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
-    voices[0]
-  );
+  return best ?? voices[0];
 }
 
 export function speak(
-  text: string,
-  opts: { rate: number; pitch: number; volume?: number; lang?: Lang },
+  text: string | string[],
+  opts: { rate?: number; pitch?: number; volume?: number; lang?: Lang },
   delayMs = 150
 ) {
   try {
     if (!speechSupported() || !soundEnabled) return;
     const synth = window.speechSynthesis;
     const lang: Lang = opts.lang ?? "en";
+    const lines = (Array.isArray(text) ? text : [text])
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
 
     // Android Chrome swallows utterances queued immediately after cancel():
     // always delay briefly and track timer IDs so stopSpeaking() cancels them.
@@ -183,17 +202,19 @@ export function speak(
       try {
         const voices = synth.getVoices();
         const voice = pickVoice(voices, lang);
-        const u = new SpeechSynthesisUtterance(text);
-        if (voice) {
-          u.voice = voice;
-          u.lang = voice.lang;
-        } else {
-          u.lang = lang === "fr" ? "fr-FR" : "en-GB";
+        for (const line of lines) {
+          const u = new SpeechSynthesisUtterance(line);
+          if (voice) {
+            u.voice = voice;
+            u.lang = voice.lang;
+          } else {
+            u.lang = lang === "fr" ? "fr-FR" : "en-GB";
+          }
+          u.rate = opts.rate ?? 0.98;
+          u.pitch = opts.pitch ?? 1.0;
+          u.volume = opts.volume ?? 1;
+          synth.speak(u);
         }
-        u.rate = opts.rate;
-        u.pitch = opts.pitch;
-        u.volume = opts.volume ?? 1;
-        synth.speak(u);
       } catch {
         /* ignore */
       }

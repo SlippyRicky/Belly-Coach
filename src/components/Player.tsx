@@ -215,7 +215,7 @@ export function Player({
           lang === "fr"
             ? "Mi-parcours. Changez de côté maintenant."
             : "Half way. Switch sides now.";
-        speak(msg, { rate: 1.02, pitch: 1.05, lang });
+        speak(msg, { rate: 1.0, pitch: 1.0, lang });
       }
     }
   }, [remaining, phase, ex, idx, set, lang]);
@@ -230,7 +230,7 @@ export function Player({
     upcomingSpokenRef.current = stamp;
     const nextText = getLangText(nextEx, lang);
     const prefix = lang === "fr" ? "Ensuite" : "Up next";
-    speak(`${prefix}: ${nextText.name}`, { rate: 1.0, pitch: 1.05, lang });
+    speak(`${prefix}: ${nextText.name}.`, { rate: 1.0, pitch: 1.0, lang });
   }, [upcoming, nextEx, idx, lang]);
 
   // Spoken guidance during the "brief" setup countdown.
@@ -241,10 +241,10 @@ export function Player({
     spokenKeyRef.current = key;
     stopSpeaking();
     clearVoiceTimer();
-    speak(`${activeText.name}. ${activeText.tip}`, { rate: 1.04, pitch: 1.08, lang });
+    speak([activeText.name + ".", activeText.tip], { rate: 0.98, pitch: 1.0, lang });
     voiceTimerRef.current = window.setTimeout(() => {
       if (!soundRef.current) return;
-      speak(activeText.steps.join(" "), { rate: 0.88, pitch: 0.94, volume: 0.88, lang });
+      speak(activeText.steps, { rate: 0.94, pitch: 1.0, volume: 0.92, lang });
     }, 5000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, phase, lang]);
@@ -395,8 +395,8 @@ export function Player({
     clearVoiceTimer();
     stopSpeaking();
     speak(
-      `${activeText.name}. ${activeText.tip} ${activeText.steps.join(" ")}`,
-      { rate: 0.92, pitch: 1.0, lang },
+      [activeText.name + ".", activeText.tip, ...activeText.steps],
+      { rate: 0.95, pitch: 1.0, lang },
       180
     );
   };
