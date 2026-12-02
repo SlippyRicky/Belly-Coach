@@ -49,10 +49,10 @@
 
 | Weeks | Tier | Adaptation |
 | :--- | :--- | :--- |
-| **1 – 2** | Foundation | Baseline sets, holds, and generous rests (~13–17 min) |
-| **3 – 5** | Building | Gradual hold and rep increases every week (~13–18 min) |
-| **6 – 10** | Intermediate | Higher holds/reps + `5s` shorter rests (~15–21 min) |
-| **11 – 14** | Advanced | Peak holds (up to `45s` planks / `50s` wall sits) + `10s` shorter rests (~18–23 min) |
+| **1 – 2** | Foundation | Baseline sets, holds, and generous rests (~13–16 min) |
+| **3 – 5** | Building | Gradual hold and rep increases + `-5s` rest trim at Week 4+ (~13–17 min) |
+| **6 – 10** | Intermediate | Higher holds/reps + `-8s` shorter rests at Week 7+ (~14–19 min) |
+| **11 – 14** | Advanced | Peak holds (`40s` planks / `45s` wall sits) + `-12s` shorter rests (~16–19 min, always ≤ 20 min) |
 
 ---
 

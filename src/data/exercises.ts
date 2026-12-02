@@ -759,40 +759,40 @@ export function sessionExercises(kind: ActiveKind, week: number): Exercise[] {
 
 const FIXED_DURATION_IDS = new Set(["walk", "stretch"]);
 
-// Progression across weeks 1-14: steady volume/hold increases plus tighter rest intervals.
+// Progression across weeks 1-14: higher holds/reps + tighter rests so intensity rises while staying under 20 min.
 export function scaled(ex: Exercise, week: number): Exercise {
   if (week <= 1 || FIXED_DURATION_IDS.has(ex.id)) return ex;
   const w = week - 1; // 1..13
 
   let restSeconds = ex.restSeconds;
-  if (ex.id !== "pull-in" && ex.id !== "belly-breath" && ex.restSeconds > 15) {
-    const trim = week >= 11 ? 10 : week >= 6 ? 5 : 0;
-    restSeconds = Math.max(15, ex.restSeconds - trim);
+  if (ex.id !== "pull-in" && ex.id !== "belly-breath" && ex.restSeconds > 12) {
+    const trim = week >= 11 ? 12 : week >= 7 ? 8 : week >= 4 ? 5 : 0;
+    restSeconds = Math.max(12, ex.restSeconds - trim);
   }
 
   if (ex.mode === "hold") {
     if (ex.id === "belly-breath") {
-      return { ...ex, holdSeconds: Math.min(20, 15 + Math.floor(w / 3)) };
+      return { ...ex, holdSeconds: Math.min(18, 15 + Math.floor(w / 4)) };
     }
     if (ex.id === "pull-in") {
-      return { ...ex, holdSeconds: Math.min(12, 5 + Math.ceil(w / 2)), restSeconds };
+      return { ...ex, holdSeconds: Math.min(10, 5 + Math.floor((w + 1) / 3)), restSeconds };
     }
     if (ex.id === "knee-plank") {
-      return { ...ex, holdSeconds: Math.min(45, 15 + Math.round((w * 30) / 13)), restSeconds };
+      return { ...ex, holdSeconds: Math.min(40, 15 + Math.round((w * 25) / 13)), restSeconds };
     }
     if (ex.id === "side-plank") {
-      return { ...ex, holdSeconds: Math.min(40, 10 + Math.round((w * 30) / 13)), restSeconds };
+      return { ...ex, holdSeconds: Math.min(35, 10 + Math.round((w * 25) / 13)), restSeconds };
     }
     if (ex.id === "wall-sit") {
-      return { ...ex, holdSeconds: Math.min(50, 20 + Math.round((w * 30) / 13)), restSeconds };
+      return { ...ex, holdSeconds: Math.min(45, 20 + Math.round((w * 25) / 13)), restSeconds };
     }
     if (ex.id === "glute-squeeze") {
-      return { ...ex, holdSeconds: Math.min(22, 10 + Math.round((w * 12) / 13)), restSeconds };
+      return { ...ex, holdSeconds: Math.min(18, 10 + Math.round((w * 8) / 13)), restSeconds };
     }
     return { ...ex, restSeconds };
   }
 
-  const extraReps = Math.round((w * 7) / 13);
+  const extraReps = Math.round((w * 4) / 13);
   return {
     ...ex,
     reps: (ex.reps ?? 10) + extraReps,
