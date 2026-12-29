@@ -744,43 +744,111 @@ const POSES: Record<string, ExerciseVisual> = {
   },
 };
 
+const SCALE_X = 1.04;
+const SCALE_Y = 1.08;
+const PAD_X = 2;
+const PAD_Y = 18;
+
+function px(ox: number, x: number): number {
+  return ox + PAD_X + x * SCALE_X;
+}
+
+function py(y: number): number {
+  return PAD_Y + y * SCALE_Y;
+}
+
 function renderProp(prop: PropType, ox: number) {
   if (prop === "floor") {
     return (
-      <line
-        x1={ox + 10}
-        y1={82}
-        x2={ox + 126}
-        y2={82}
+      <rect
+        x={ox + 8}
+        y={py(80)}
+        width={128}
+        height={7}
+        rx={3.5}
+        fill="#1e293b"
         stroke="#334155"
-        strokeWidth="2"
-        strokeLinecap="round"
+        strokeWidth="1.2"
       />
     );
   }
   if (prop === "chair") {
     return (
-      <g stroke="#475569" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <line x1={ox + 54} y1={36} x2={ox + 54} y2={86} />
-        <line x1={ox + 54} y1={64} x2={ox + 82} y2={64} />
-        <line x1={ox + 80} y1={64} x2={ox + 80} y2={86} />
+      <g>
+        {/* Chair backrest & legs */}
+        <line
+          x1={px(ox, 52)}
+          y1={py(32)}
+          x2={px(ox, 52)}
+          y2={py(86)}
+          stroke="#475569"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <line
+          x1={px(ox, 82)}
+          y1={py(64)}
+          x2={px(ox, 82)}
+          y2={py(86)}
+          stroke="#475569"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        {/* Seat cushion */}
+        <rect
+          x={px(ox, 50)}
+          y={py(61)}
+          width={36}
+          height={6}
+          rx={3}
+          fill="#334155"
+          stroke="#475569"
+          strokeWidth="1.2"
+        />
+        {/* Floor line */}
+        <line
+          x1={ox + 10}
+          y1={py(87)}
+          x2={ox + 134}
+          y2={py(87)}
+          stroke="#334155"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </g>
     );
   }
   if (prop === "wall") {
     return (
-      <g stroke="#475569" strokeWidth="2.2" strokeLinecap="round">
-        <line x1={ox + 106} y1={8} x2={ox + 106} y2={88} />
-        <line x1={ox + 16} y1={88} x2={ox + 114} y2={88} stroke="#334155" />
+      <g>
+        <rect
+          x={px(ox, 105)}
+          y={py(4)}
+          width={10}
+          height={86}
+          rx={2}
+          fill="#1e293b"
+          stroke="#475569"
+          strokeWidth="1.5"
+        />
+        <line
+          x1={ox + 12}
+          y1={py(88)}
+          x2={px(ox, 115)}
+          y2={py(88)}
+          stroke="#334155"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
       </g>
     );
   }
   return (
     <line
-      x1={ox + 22}
-      y1={88}
-      x2={ox + 114}
-      y2={88}
+      x1={ox + 18}
+      y1={py(88)}
+      x2={ox + 126}
+      y2={py(88)}
       stroke="#334155"
       strokeWidth="2"
       strokeLinecap="round"
@@ -792,147 +860,199 @@ function renderHighlight(pose: Pose, ox: number) {
   const h = pose.highlight;
   if (!h) return null;
 
-  const midTorso: Pt = [
-    ox + (pose.neck[0] + pose.hip[0]) / 2,
-    (pose.neck[1] + pose.hip[1]) / 2,
-  ];
+  const nx = px(ox, pose.neck[0]);
+  const ny = py(pose.neck[1]);
+  const hx = px(ox, pose.hip[0]);
+  const hy = py(pose.hip[1]);
+  const midX = (nx + hx) / 2;
+  const midY = (ny + hy) / 2;
+  const angleDeg = (Math.atan2(hy - ny, hx - nx) * 180) / Math.PI;
 
   if (h === "core") {
     return (
       <ellipse
-        cx={midTorso[0]}
-        cy={midTorso[1]}
-        rx={11}
-        ry={7}
+        cx={midX}
+        cy={midY}
+        rx={14}
+        ry={8.5}
+        transform={`rotate(${angleDeg} ${midX} ${midY})`}
         fill="#10b981"
         fillOpacity={0.35}
         stroke="#34d399"
-        strokeWidth="1.5"
+        strokeWidth="1.8"
       />
     );
   }
   if (h === "obliques") {
     return (
       <ellipse
-        cx={midTorso[0]}
-        cy={midTorso[1]}
-        rx={12}
-        ry={8}
+        cx={midX}
+        cy={midY}
+        rx={15}
+        ry={9.5}
+        transform={`rotate(${angleDeg} ${midX} ${midY})`}
         fill="#f59e0b"
         fillOpacity={0.3}
         stroke="#fbbf24"
-        strokeWidth="1.5"
+        strokeWidth="1.8"
       />
     );
   }
   if (h === "breath") {
     return (
-      <g fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeOpacity={0.75}>
-        <circle cx={midTorso[0]} cy={midTorso[1]} r={7} />
-        <circle cx={midTorso[0]} cy={midTorso[1]} r={12} strokeDasharray="3 3" />
+      <g fill="none" stroke="#38bdf8" strokeWidth="1.8" strokeOpacity={0.8}>
+        <circle cx={midX} cy={midY} r={8.5} fill="#38bdf8" fillOpacity={0.14} />
+        <circle cx={midX} cy={midY} r={14} strokeDasharray="3.5 3" />
       </g>
     );
   }
   if (h === "glutes") {
     return (
       <circle
-        cx={ox + pose.hip[0]}
-        cy={pose.hip[1]}
-        r={9}
+        cx={hx}
+        cy={hy}
+        r={11}
         fill="#10b981"
         fillOpacity={0.35}
         stroke="#34d399"
-        strokeWidth="1.5"
+        strokeWidth="1.8"
       />
     );
   }
   if (h === "shoulders") {
     return (
       <circle
-        cx={ox + pose.neck[0]}
-        cy={pose.neck[1] + 2}
-        r={9}
+        cx={nx}
+        cy={ny + 2}
+        r={11}
         fill="#f59e0b"
         fillOpacity={0.3}
         stroke="#fbbf24"
-        strokeWidth="1.5"
+        strokeWidth="1.8"
       />
     );
   }
-  // legs
+
   const firstLeg = pose.legs[0];
-  const midLeg: Pt = [
-    ox + (firstLeg[0][0] + firstLeg[1][0]) / 2,
-    (firstLeg[0][1] + firstLeg[1][1]) / 2,
-  ];
+  const lx1 = px(ox, firstLeg[0][0]);
+  const ly1 = py(firstLeg[0][1]);
+  const lx2 = px(ox, firstLeg[1][0]);
+  const ly2 = py(firstLeg[1][1]);
+  const legMidX = (lx1 + lx2) / 2;
+  const legMidY = (ly1 + ly2) / 2;
+  const legAngle = (Math.atan2(ly2 - ly1, lx2 - lx1) * 180) / Math.PI;
   return (
-    <circle
-      cx={midLeg[0]}
-      cy={midLeg[1]}
-      r={10}
+    <ellipse
+      cx={legMidX}
+      cy={legMidY}
+      rx={12}
+      ry={7.5}
+      transform={`rotate(${legAngle} ${legMidX} ${legMidY})`}
       fill="#10b981"
       fillOpacity={0.35}
       stroke="#34d399"
-      strokeWidth="1.5"
+      strokeWidth="1.8"
     />
   );
 }
 
 function renderPose(pose: Pose, ox: number) {
+  const headX = px(ox, pose.head[0]);
+  const headY = py(pose.head[1]);
+  const neckX = px(ox, pose.neck[0]);
+  const neckY = py(pose.neck[1]);
+  const hipX = px(ox, pose.hip[0]);
+  const hipY = py(pose.hip[1]);
+
+  // Subtle facing dot so orientation (supine vs prone vs upright) is unmistakable
+  const dx = headX - neckX;
+  const dy = headY - neckY;
+  const faceX = Math.abs(dy) < 4 ? headX + (dx < 0 ? 1 : -1) * 2.5 : headX;
+  const faceY = Math.abs(dy) < 4 ? headY - 3.2 : headY - 1.5;
+
   return (
     <g>
       {renderHighlight(pose, ox)}
 
-      {/* Legs */}
-      {pose.legs.map((leg, i) => (
+      {/* Background arm & leg first so foreground limbs read clearly */}
+      {pose.legs.slice(1).map((leg, i) => (
         <polyline
-          key={`leg-${i}`}
-          points={leg.map(([x, y]) => `${ox + x},${y}`).join(" ")}
+          key={`leg-bg-${i}`}
+          points={leg.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
           fill="none"
-          stroke={i === 0 ? "#e2e8f0" : "#94a3b8"}
-          strokeWidth="4.2"
+          stroke="#64748b"
+          strokeWidth="5.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+      {pose.arms.slice(1).map((arm, i) => (
+        <polyline
+          key={`arm-bg-${i}`}
+          points={arm.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
+          fill="none"
+          stroke="#64748b"
+          strokeWidth="4.4"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       ))}
 
-      {/* Spine / torso */}
+      {/* Torso capsule */}
       <line
-        x1={ox + pose.neck[0]}
-        y1={pose.neck[1]}
-        x2={ox + pose.hip[0]}
-        y2={pose.hip[1]}
-        stroke="#f8fafc"
-        strokeWidth="5"
+        x1={neckX}
+        y1={neckY}
+        x2={hipX}
+        y2={hipY}
+        stroke="#e2e8f0"
+        strokeWidth="10.5"
         strokeLinecap="round"
       />
 
-      {/* Arms */}
-      {pose.arms.map((arm, i) => (
+      {/* Foreground leg */}
+      {pose.legs.slice(0, 1).map((leg, i) => (
         <polyline
-          key={`arm-${i}`}
-          points={arm.map(([x, y]) => `${ox + x},${y}`).join(" ")}
+          key={`leg-fg-${i}`}
+          points={leg.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
           fill="none"
-          stroke={i === 0 ? "#cbd5e1" : "#94a3b8"}
-          strokeWidth="3.6"
+          stroke="#f8fafc"
+          strokeWidth="6.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       ))}
 
-      {/* Head */}
-      <circle cx={ox + pose.head[0]} cy={pose.head[1]} r="6.5" fill="#f8fafc" />
+      {/* Foreground arm */}
+      {pose.arms.slice(0, 1).map((arm, i) => (
+        <polyline
+          key={`arm-fg-${i}`}
+          points={arm.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
+          fill="none"
+          stroke="#f1f5f9"
+          strokeWidth="5.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
 
-      {/* Motion arrow */}
+      {/* Subtle joint accents */}
+      <circle cx={neckX} cy={neckY} r="2.8" fill="#94a3b8" />
+      <circle cx={hipX} cy={hipY} r="3.2" fill="#94a3b8" />
+
+      {/* Head */}
+      <circle cx={headX} cy={headY} r="8.2" fill="#f8fafc" />
+      <circle cx={faceX} cy={faceY} r="1.5" fill="#0f172a" fillOpacity="0.45" />
+
+      {/* Bold motion arrow */}
       {pose.arrow && (
         <line
-          x1={ox + pose.arrow[0][0]}
-          y1={pose.arrow[0][1]}
-          x2={ox + pose.arrow[1][0]}
-          y2={pose.arrow[1][1]}
-          stroke="#34d399"
-          strokeWidth="2"
-          strokeDasharray="3 2"
+          x1={px(ox, pose.arrow[0][0])}
+          y1={py(pose.arrow[0][1])}
+          x2={px(ox, pose.arrow[1][0])}
+          y2={py(pose.arrow[1][1])}
+          stroke="#fbbf24"
+          strokeWidth="2.6"
+          strokeDasharray="4 2.5"
           markerEnd="url(#bc-arrow)"
         />
       )}
@@ -948,57 +1068,57 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl bg-slate-900/75 border border-slate-700/60 p-2">
+      <div className="rounded-xl bg-slate-900/75 border border-slate-700/60 p-1.5">
         <svg
-          viewBox="0 0 320 104"
-          className="w-full h-auto max-h-28"
+          viewBox="0 0 320 138"
+          className="w-full h-auto max-h-44 sm:max-h-48"
           role="img"
           aria-label={exercise.name}
         >
           <defs>
             <marker
               id="bc-arrow"
-              markerWidth="6"
-              markerHeight="6"
-              refX="4"
-              refY="3"
+              markerWidth="8"
+              markerHeight="8"
+              refX="5"
+              refY="4"
               orient="auto"
             >
-              <path d="M0,0 L6,3 L0,6 Z" fill="#34d399" />
+              <path d="M0,0.5 L7,4 L0,7.5 Z" fill="#fbbf24" />
             </marker>
           </defs>
 
           {/* Left frame: Start */}
-          <rect x="2" y="2" width="136" height="94" rx="10" fill="#0f172a" fillOpacity="0.6" />
-          <text x="10" y="14" fontSize="8" fontWeight="600" fill="#64748b">
-            1
+          <rect x="2" y="4" width="144" height="128" rx="12" fill="#0f172a" fillOpacity="0.7" />
+          <text x="12" y="18" fontSize="9.5" fontWeight="700" letterSpacing="0.6" fill="#94a3b8">
+            {lang === "fr" ? "1 · DÉPART" : "1 · START"}
           </text>
           {renderProp(visual.prop, 2)}
           {renderPose(visual.start, 2)}
 
           {/* Center transition chevron */}
-          <text x="160" y="54" textAnchor="middle" fontSize="14" fontWeight="700" fill="#34d399">
+          <text x="160" y="72" textAnchor="middle" fontSize="16" fontWeight="800" fill="#34d399">
             →
           </text>
 
           {/* Right frame: Action */}
-          <rect x="182" y="2" width="136" height="94" rx="10" fill="#0f172a" fillOpacity="0.6" />
-          <text x="190" y="14" fontSize="8" fontWeight="600" fill="#34d399">
-            2
+          <rect x="174" y="4" width="144" height="128" rx="12" fill="#0f172a" fillOpacity="0.7" />
+          <text x="184" y="18" fontSize="9.5" fontWeight="700" letterSpacing="0.6" fill="#34d399">
+            2 · ACTION
           </text>
-          {renderProp(visual.prop, 182)}
-          {renderPose(visual.end, 182)}
+          {renderProp(visual.prop, 174)}
+          {renderPose(visual.end, 174)}
         </svg>
       </div>
 
       <div className="flex items-center flex-wrap gap-1.5">
-        <span className="text-[11px] font-semibold text-slate-400">
+        <span className="text-xs font-semibold text-slate-400">
           {lang === "fr" ? "Muscles :" : "Active:"}
         </span>
         {muscles.map((m) => (
           <span
             key={m}
-            className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium"
+            className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium"
           >
             {m}
           </span>

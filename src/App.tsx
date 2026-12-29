@@ -524,7 +524,7 @@ export default function App() {
               }`}
               aria-expanded={showVoiceSettings}
             >
-              <span>🔊</span>
+              <span className="text-base leading-none">🔊</span>
               <span className="text-xs font-semibold">
                 {lang === "fr" ? "Voix" : "Voice"}
               </span>
@@ -532,7 +532,7 @@ export default function App() {
             {!standalone && (
               <button
                 onClick={toggleFullscreen}
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-base flex items-center justify-center"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xl flex items-center justify-center"
                 aria-label="Toggle full screen"
                 title="Full screen"
               >
@@ -650,10 +650,10 @@ export default function App() {
               </span>
               <button
                 onClick={() => setShowAthleticLogic(true)}
-                className="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-medium inline-flex items-center gap-1 transition-colors"
+                className="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-medium inline-flex items-center gap-1.5 transition-colors"
                 title={lang === "fr" ? "Lire la logique du programme" : "Read the program athletic logic"}
               >
-                <span>📖</span>
+                <span className="text-sm leading-none">📖</span>
                 <span>{weekIntensityLabel(week, lang)}</span>
               </button>
             </div>
@@ -824,7 +824,7 @@ export default function App() {
                   onClick={() => startFresh(true)}
                   className="w-full min-h-[48px] py-3 px-4 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-700 text-amber-200 font-medium text-sm"
                 >
-                  ☀️{" "}
+                  <span className="text-base leading-none mr-1">☀️</span>
                   {lang === "fr"
                     ? "Minimum du matin (3 min : rentrés du ventre + respiration)"
                     : "Morning minimum (3 min: pull-ins and belly breathing)"}
