@@ -22,10 +22,11 @@
 
 ## Features
 
-- **True ~15-minute daily sessions** — Balanced core, posture, breathing, hip stability, and leg routines across all 7 days of the week, plus a 3-minute **Morning minimum** option for busy days.
-- **Continuous 14-week progression** — Every week scales holds, reps, and rest intervals from *Foundation* (Weeks 1–2) through *Advanced* (Weeks 11–14), with alternating A/B variety between even and odd weeks.
+- **7 distinct stationary daily sessions (~13–19 min, always ≤ 20 min)** — Combines deep-core bracing, strength/mobility, and **Tai Chi / Chair Tai Chi** routines across Monday–Sunday (backed by habit-formation cue stability), anchored by two quiet opening rituals (*Stomach Pull-in* and *Tai Chi Dan Tian Breathing*), plus a 3-minute **Morning minimum** option.
+- **Visual stick-figure diagrams & active muscles** — Every exercise includes a 2-position SVG diagram (`Start → Action`) with highlighted active muscle groups alongside a toggleable **Visual / Steps** panel in the player.
+- **Continuous 14-week progression + Athletic Logic paper** — Every week scales holds, reps, and rest density from *Foundation* (Weeks 1–2) through *Advanced* (Weeks 11–14). Tap the **📖** intensity badge on the Home screen to read the 2-page science & progression guide.
 - **Hands-free floor workout player** — Wall-clock deadline timers (immune to background throttling), automatic phase transitions (`Get Ready` → `Hold`/`Go` → `Rest`), and an *Up next* preview in the final 10 seconds.
-- **Audio cues, haptics & bilingual TTS** — Speaker-friendly Web Audio tones, vibration cues, and natural English / French (`EN` ↔ `FR`) spoken guidance with a Replay button and voice selector.
+- **Audio cues, haptics & bilingual TTS** — Speaker-friendly Web Audio tones, vibration cues, and natural English / French (`EN` ↔ `FR`) spoken guidance with idiomatic French sports vocabulary, a Replay button, and a language-filtered voice selector.
 - **Android-ready & offline-first** — Uses Screen Wake Lock to keep the display on during sessions, saves progress automatically so interrupted sessions can resume, supports manual completion check-off (for walks or golf rounds), and caches all assets via Service Worker for offline use.
 - **No APK / Play Store needed** — Installs directly from Chrome over HTTPS as a standalone Home Screen app, making it compatible with corporate MDM-managed phones.
 
@@ -33,26 +34,26 @@
 
 ## Weekly Routine & 14-Week Progression
 
-### Weekly Split
+### 7-Day Stationary Split
 
-| Day | Focus | Session Type |
-| :--- | :--- | :--- |
-| **Monday** | Deep core & planks / wall sits | Core A |
-| **Tuesday** | Breathing, diaphragm & posture | Core C |
-| **Wednesday** | Full-body posterior chain & standing strength | Core B |
-| **Thursday** | Obliques, hips & lateral stability | Core D |
-| **Friday** | Deep core & planks / wall sits | Core A |
-| **Saturday** | Glutes, hip hinge & lower-body control | Core E |
-| **Sunday** | Full-body posterior chain & standing strength | Core B |
+| Day | Focus | Quiet Opener | Session |
+| :--- | :--- | :--- | :--- |
+| **Monday** | Deep core, planks & pelvic control | Stomach pull-in | Deep Core |
+| **Tuesday** | Tai Chi flow, waist rotation & single-leg balance | Tai Chi Dan Tian | Tai Chi Flow |
+| **Wednesday** | Posterior chain, glutes & standing strength | Stomach pull-in | Strength |
+| **Thursday** | Chair Tai Chi, obliques & lateral hips | Tai Chi Dan Tian | Chair Tai Chi |
+| **Friday** | Core endurance & lower abs | Stomach pull-in | Endurance |
+| **Saturday** | Tai Chi horse stance, legs & hip hinge | Tai Chi Dan Tian | Tai Chi Power |
+| **Sunday** | Recovery, glutes, balance & golf rotation | Stomach pull-in | Balance & Golf |
 
 ### Progression Tiers
 
 | Weeks | Tier | Adaptation |
 | :--- | :--- | :--- |
 | **1 – 2** | Foundation | Baseline sets, holds, and generous rests (~13–16 min) |
-| **3 – 5** | Building | Gradual hold and rep increases + `-5s` rest trim at Week 4+ (~13–17 min) |
-| **6 – 10** | Intermediate | Higher holds/reps + `-8s` shorter rests at Week 7+ (~14–19 min) |
-| **11 – 14** | Advanced | Peak holds (`40s` planks / `45s` wall sits) + `-12s` shorter rests (~16–19 min, always ≤ 20 min) |
+| **3 – 5** | Building | Gradual hold and rep increases + `-4s` rest trim at Week 4+ (~13–17 min) |
+| **6 – 10** | Intermediate | Higher holds/reps + `-7s` shorter rests at Week 7+ (~14–19 min) |
+| **11 – 14** | Advanced | Peak holds (`40s` planks / `45s` wall sits / `40s` horse stance) + `-10s` shorter rests (~15–19.3 min, always ≤ 20 min) |
 
 ---
 
@@ -85,10 +86,12 @@
 │   └── sw.js                      # Service worker template (precached at build time)
 ├── src/
 │   ├── components/
+│   │   ├── AthleticLogicModal.tsx # 2-page science & progression guide modal
 │   │   ├── ErrorBoundary.tsx      # Recovery UI for unexpected runtime errors
+│   │   ├── ExerciseDiagram.tsx    # 2-frame SVG stick-figure & muscle diagrams
 │   │   └── Player.tsx             # Hands-free wall-clock timer & workout player
 │   ├── data/
-│   │   └── exercises.ts           # 29 exercises (EN/FR), weekly schedule & progression
+│   │   └── exercises.ts           # 37 exercises (EN/FR), 7 daily cores & progression
 │   ├── lib/
 │   │   └── audio.ts               # Web Audio cues, haptics, TTS & Wake Lock helpers
 │   ├── App.tsx                    # Home screen, week/day selector & settings

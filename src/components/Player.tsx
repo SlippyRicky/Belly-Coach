@@ -22,6 +22,7 @@ import {
   toggleFullscreen,
   unlockAudioAndSpeech,
 } from "../lib/audio";
+import { ExerciseDiagram } from "./ExerciseDiagram";
 
 export type Phase = "brief" | "work" | "rest" | "done";
 
@@ -56,7 +57,7 @@ export function Player({
   const [set, setSet] = useState(initial?.set ?? 1);
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "brief");
   const [paused, setPaused] = useState(false);
-  const [showSteps, setShowSteps] = useState(true);
+  const [infoTab, setInfoTab] = useState<"visual" | "steps">("visual");
   const [sound, setSound] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem("bc-sound");
@@ -128,7 +129,7 @@ export function Player({
         stopSpeaking();
         setIdx(idx + 1);
         setSet(1);
-        setShowSteps(true);
+        setInfoTab("visual");
         setPhase("brief");
       }
     } else if (phase === "rest") {
@@ -417,7 +418,7 @@ export function Player({
     } else {
       setIdx(idx + 1);
       setSet(1);
-      setShowSteps(true);
+      setInfoTab("visual");
       setPhase("brief");
     }
   };
@@ -609,7 +610,7 @@ export function Player({
             {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
           </p>
 
-          <div className="relative w-52 h-52 sm:w-56 sm:h-56">
+          <div className="relative w-40 h-40 sm:w-44 sm:h-44">
             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
               <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" strokeWidth="6" />
               <circle
@@ -627,11 +628,11 @@ export function Player({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-6xl font-extrabold tabular-nums tracking-tight">
+              <span className="text-5xl font-extrabold tabular-nums tracking-tight">
                 {remaining >= 60 ? fmtClock(remaining) : remaining}
               </span>
               {ex.mode === "hold" && phase === "work" && (
-                <span className="text-xs text-slate-400 mt-1">
+                <span className="text-[11px] text-slate-400 mt-0.5">
                   {lang === "fr" ? "secondes" : "seconds"}
                 </span>
               )}
@@ -658,16 +659,31 @@ export function Player({
           )}
         </div>
 
-        {/* Collapsible instructions with Replay Voice button */}
-        <div className="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-3.5">
+        {/* Visual diagram & written steps (2-tab panel) + Replay Voice */}
+        <div className="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-3">
           <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={() => setShowSteps(!showSteps)}
-              className="flex-1 flex items-center justify-between text-sm font-semibold text-slate-200 py-1 text-left"
-            >
-              <span>{lang === "fr" ? "Comment faire" : "How to do it"}</span>
-              <span className="text-slate-400 ml-2">{showSteps ? "▲" : "▼"}</span>
-            </button>
+            <div className="inline-flex rounded-xl bg-slate-900/70 p-1 gap-1">
+              <button
+                onClick={() => setInfoTab("visual")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  infoTab === "visual"
+                    ? "bg-emerald-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                {lang === "fr" ? "Schéma" : "Visual"}
+              </button>
+              <button
+                onClick={() => setInfoTab("steps")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  infoTab === "steps"
+                    ? "bg-emerald-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                {lang === "fr" ? "Étapes" : "Steps"}
+              </button>
+            </div>
             <button
               onClick={replayInstructions}
               className="px-3 py-1.5 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-xs font-medium text-slate-200 shrink-0"
@@ -676,16 +692,24 @@ export function Player({
               🔊 {lang === "fr" ? "Réécouter" : "Replay"}
             </button>
           </div>
-          {showSteps && (
-            <div className="mt-2.5">
-              <ol className="list-decimal list-inside space-y-1.5 text-slate-200 text-[15px] leading-relaxed">
-                {activeText.steps.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
-              </ol>
-              <p className="text-amber-300 text-sm mt-2.5 leading-snug">💡 {activeText.tip}</p>
-            </div>
-          )}
+
+          <div className="mt-2.5">
+            {infoTab === "visual" ? (
+              <div className="space-y-2">
+                <ExerciseDiagram exercise={ex} lang={lang} />
+                <p className="text-amber-300 text-xs leading-snug">💡 {activeText.tip}</p>
+              </div>
+            ) : (
+              <div>
+                <ol className="list-decimal list-inside space-y-1.5 text-slate-200 text-sm leading-relaxed">
+                  {activeText.steps.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ol>
+                <p className="text-amber-300 text-xs mt-2.5 leading-snug">💡 {activeText.tip}</p>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Thumb-zone bottom dock */}

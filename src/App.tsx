@@ -23,6 +23,8 @@ import {
   unlockAudioAndSpeech,
 } from "./lib/audio";
 import { type Phase, Player } from "./components/Player";
+import { AthleticLogicModal } from "./components/AthleticLogicModal";
+import { ExerciseDiagram } from "./components/ExerciseDiagram";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -32,33 +34,41 @@ interface BeforeInstallPromptEvent extends Event {
 function sessionTitle(kind: DayPlan["kind"], lang: Lang): string {
   if (lang === "fr") {
     switch (kind) {
-      case "coreA":
-        return "Séance gainage A";
-      case "coreB":
-        return "Séance gainage B";
-      case "coreC":
-        return "Séance C (respiration et posture)";
-      case "coreD":
-        return "Séance D (flancs et hanches)";
-      case "coreE":
-        return "Séance E (jambes et charnière)";
+      case "core1":
+        return "Gainage profond & stabilité";
+      case "core2":
+        return "Tai-chi fluide & taille";
+      case "core3":
+        return "Force globale & fessiers";
+      case "core4":
+        return "Tai-chi sur chaise & obliques";
+      case "core5":
+        return "Endurance & bas-ventre";
+      case "core6":
+        return "Tai-chi puissance & hanches";
+      case "core7":
+        return "Récupération, équilibre & golf";
       case "walk":
-        return "Marche";
+        return "Marche active";
       default:
         return "Repos ou étirements doux";
     }
   }
   switch (kind) {
-    case "coreA":
-      return "Core session A";
-    case "coreB":
-      return "Core session B";
-    case "coreC":
-      return "Core session C (breathing and posture)";
-    case "coreD":
-      return "Core session D (sides and hips)";
-    case "coreE":
-      return "Core session E (legs and hinge)";
+    case "core1":
+      return "Deep core & stability";
+    case "core2":
+      return "Tai Chi flow & waistline";
+    case "core3":
+      return "Full-body strength & glutes";
+    case "core4":
+      return "Chair Tai Chi & obliques";
+    case "core5":
+      return "Core endurance & lower abs";
+    case "core6":
+      return "Tai Chi power & hip hinge";
+    case "core7":
+      return "Recovery, balance & golf";
     case "walk":
       return "Walk";
     default:
@@ -68,16 +78,20 @@ function sessionTitle(kind: DayPlan["kind"], lang: Lang): string {
 
 function shortKindLabel(kind: DayPlan["kind"], lang: Lang): string {
   switch (kind) {
-    case "coreA":
-      return lang === "fr" ? "Gainage A" : "Core A";
-    case "coreB":
-      return lang === "fr" ? "Gainage B" : "Core B";
-    case "coreC":
-      return lang === "fr" ? "Gainage C" : "Core C";
-    case "coreD":
-      return lang === "fr" ? "Gainage D" : "Core D";
-    case "coreE":
-      return lang === "fr" ? "Gainage E" : "Core E";
+    case "core1":
+      return lang === "fr" ? "Gainage profond" : "Deep Core";
+    case "core2":
+      return lang === "fr" ? "Tai-chi fluide" : "Tai Chi Flow";
+    case "core3":
+      return lang === "fr" ? "Force & fessiers" : "Strength";
+    case "core4":
+      return lang === "fr" ? "Tai-chi chaise" : "Chair Tai Chi";
+    case "core5":
+      return lang === "fr" ? "Endurance abdo" : "Endurance";
+    case "core6":
+      return lang === "fr" ? "Tai-chi & hanches" : "Tai Chi Power";
+    case "core7":
+      return lang === "fr" ? "Équilibre & golf" : "Balance & Golf";
     case "walk":
       return lang === "fr" ? "Marche" : "Walk";
     default:
@@ -165,6 +179,8 @@ export default function App() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [showExerciseList, setShowExerciseList] = useState(false);
+  const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
+  const [showAthleticLogic, setShowAthleticLogic] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [standalone, setStandalone] = useState(() => isStandalonePwa());
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -628,22 +644,18 @@ export default function App() {
         {/* Week selector (7x2 grid) + weekly progress bar */}
         <section className="rounded-2xl bg-slate-800/40 border border-slate-800 p-3.5 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-slate-300 font-semibold">
                 {lang === "fr" ? `Semaine ${week}` : `Week ${week}`}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
-                {week % 2 === 1
-                  ? lang === "fr"
-                    ? "Variante"
-                    : "Variety"
-                  : lang === "fr"
-                    ? "Base"
-                    : "Base"}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
-                {weekIntensityLabel(week, lang)}
-              </span>
+              <button
+                onClick={() => setShowAthleticLogic(true)}
+                className="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-medium inline-flex items-center gap-1 transition-colors"
+                title={lang === "fr" ? "Lire la logique du programme" : "Read the program athletic logic"}
+              >
+                <span>📖</span>
+                <span>{weekIntensityLabel(week, lang)}</span>
+              </button>
             </div>
             <span className="text-emerald-400 font-semibold tabular-nums">
               {doneThisWeek}/7 {lang === "fr" ? "faits" : "done"}
@@ -758,19 +770,29 @@ export default function App() {
                 </p>
               ) : (
                 <ul className="mt-3 space-y-1.5 border-t border-slate-700/70 pt-3">
-                  {dayPreviewExercises.map((e) => (
-                    <li
-                      key={e.id}
-                      className="flex items-center justify-between gap-2 text-sm bg-slate-900/40 rounded-xl px-3 py-2"
-                    >
-                      <span className="text-slate-200 font-medium">
-                        {getLangText(e, lang).name}
-                      </span>
-                      <span className="text-xs text-emerald-300 font-semibold shrink-0 tabular-nums">
-                        {formatExercisePrescription(e, lang)}
-                      </span>
-                    </li>
-                  ))}
+                  {dayPreviewExercises.map((e) => {
+                    const isExpanded = expandedPreviewId === e.id;
+                    return (
+                      <li key={e.id} className="bg-slate-900/40 rounded-xl overflow-hidden">
+                        <button
+                          onClick={() => setExpandedPreviewId(isExpanded ? null : e.id)}
+                          className="w-full flex items-center justify-between gap-2 text-sm px-3 py-2 text-left hover:bg-slate-900/60"
+                        >
+                          <span className="text-slate-200 font-medium">
+                            {getLangText(e, lang).name}
+                          </span>
+                          <span className="text-xs text-emerald-300 font-semibold shrink-0 tabular-nums">
+                            {formatExercisePrescription(e, lang)} {isExpanded ? "▲" : "▾"}
+                          </span>
+                        </button>
+                        {isExpanded && (
+                          <div className="px-3 pb-3 pt-1">
+                            <ExerciseDiagram exercise={e} lang={lang} />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
@@ -919,6 +941,13 @@ export default function App() {
           )}
         </section>
       </div>
+
+      <AthleticLogicModal
+        open={showAthleticLogic}
+        lang={lang}
+        week={week}
+        onClose={() => setShowAthleticLogic(false)}
+      />
     </div>
   );
 }
