@@ -481,32 +481,55 @@ export function Player({
         ? "text-emerald-400"
         : "text-sky-400";
 
+  const phaseBadgeClass = paused
+    ? "bg-slate-800/90 border-slate-700 text-slate-300"
+    : phase === "brief"
+      ? "bg-amber-500/15 border-amber-400/35 text-amber-300"
+      : phase === "work"
+        ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-300"
+        : "bg-sky-500/15 border-sky-400/35 text-sky-300";
+
+  const phaseDotClass = paused
+    ? "bg-slate-400"
+    : phase === "brief"
+      ? "bg-amber-400"
+      : phase === "work"
+        ? "bg-emerald-400 animate-pulse"
+        : "bg-sky-400";
+
   const ringStroke =
     phase === "work" ? "#34d399" : phase === "rest" ? "#38bdf8" : "#fbbf24";
+
+  const ringGlowClass =
+    phase === "work"
+      ? "shadow-[0_0_24px_rgba(52,211,153,0.18)]"
+      : phase === "rest"
+        ? "shadow-[0_0_24px_rgba(56,189,248,0.18)]"
+        : "shadow-[0_0_24px_rgba(251,191,36,0.16)]";
 
   const nextText = nextEx ? getLangText(nextEx, lang) : undefined;
 
   return (
-    <div className="min-h-[100dvh] bg-slate-900 text-white flex flex-col pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 text-white flex flex-col pt-[env(safe-area-inset-top)] pb-[max(0.85rem,env(safe-area-inset-bottom))]">
       {/* Top overall session progress bar */}
-      <div className="h-1.5 bg-slate-800 w-full">
+      <div className="h-1.5 bg-slate-900 w-full">
         <div
-          className="h-full bg-emerald-500 transition-[width] duration-300 ease-linear"
+          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-[width] duration-300 ease-linear"
           style={{ width: `${sessionPct}%` }}
         />
       </div>
 
       {/* Compact single-row mobile header */}
-      <header className="px-3 pt-2.5 pb-1 flex items-center justify-between gap-2 max-w-xl w-full mx-auto">
+      <header className="px-3 pt-2 pb-1 flex items-center justify-between gap-2 max-w-xl w-full mx-auto">
         <button
           onClick={handleExit}
-          className="min-h-[44px] px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-sm font-medium shrink-0"
+          className="min-h-[42px] px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-200 text-sm font-medium shrink-0 transition-colors"
         >
           ← {lang === "fr" ? "Quitter" : "Exit"}
         </button>
 
         <div className="text-center min-w-0">
-          <p className="text-xs font-semibold text-slate-300 truncate">
+          <p className="text-xs font-semibold text-slate-200 truncate">
             {lang === "fr" ? "Ex" : "Ex"} {idx + 1}/{exercises.length} ·{" "}
             <span className="tabular-nums text-slate-400">{sessionLeftLabel}</span>
           </p>
@@ -518,14 +541,14 @@ export function Player({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={onToggleLang}
-            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs"
+            className="min-h-[42px] min-w-[42px] px-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-200 font-semibold text-xs transition-colors"
             title="Switch English / Français"
           >
             {lang === "en" ? "FR" : "EN"}
           </button>
           <button
             onClick={toggleSound}
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-xl flex items-center justify-center"
+            className="min-h-[42px] min-w-[42px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-xl flex items-center justify-center transition-colors"
             aria-label={sound ? "Mute sound" : "Enable sound"}
             title={sound ? "Sound on" : "Sound off"}
           >
@@ -534,7 +557,7 @@ export function Player({
           {!standalone && (
             <button
               onClick={toggleFullscreen}
-              className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xl flex items-center justify-center"
+              className="min-h-[42px] min-w-[42px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xl flex items-center justify-center transition-colors"
               aria-label="Toggle full screen"
               title="Full screen"
             >
@@ -545,9 +568,9 @@ export function Player({
       </header>
 
       {/* Main floor-readable content */}
-      <main className="flex-1 px-4 py-1.5 max-w-xl w-full mx-auto flex flex-col gap-2.5">
+      <main className="flex-1 px-3.5 py-1.5 max-w-xl w-full mx-auto flex flex-col gap-2.5">
         {upcoming && nextText && (
-          <div className="w-full bg-slate-800/95 border border-amber-500/50 rounded-2xl px-3.5 py-2 text-center">
+          <div className="w-full bg-slate-900/95 border border-amber-500/50 rounded-2xl px-3.5 py-2 text-center shadow-lg">
             <p className="text-amber-300 text-[11px] font-bold tracking-widest">
               {lang === "fr" ? "ENSUITE" : "UP NEXT"}
             </p>
@@ -561,12 +584,19 @@ export function Player({
         )}
 
         {/* Compact horizontal Title + Timer row */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 pt-0.5">
           <div className="flex-1 min-w-0 text-left">
-            <p className={`text-xs font-extrabold tracking-widest ${phaseColor}`}>
-              {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
-            </p>
-            <h2 className="text-xl font-bold leading-tight mt-0.5">{activeText.name}</h2>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold tracking-widest ${phaseBadgeClass}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${phaseDotClass}`} />
+              <span className={phaseColor}>
+                {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
+              </span>
+            </span>
+            <h2 className="text-xl font-bold leading-tight mt-1.5 tracking-tight text-white">
+              {activeText.name}
+            </h2>
 
             {ex.sets > 1 && (
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-400">
@@ -597,7 +627,7 @@ export function Player({
                             ? "w-4 bg-emerald-400"
                             : doneDot
                               ? "w-1.5 bg-emerald-600"
-                              : "w-1.5 bg-slate-700"
+                              : "w-1.5 bg-slate-800"
                         }`}
                       />
                     );
@@ -626,9 +656,18 @@ export function Player({
             )}
           </div>
 
-          <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
+          <div
+            className={`relative w-[92px] h-[92px] sm:w-28 sm:h-28 shrink-0 rounded-full ${ringGlowClass}`}
+          >
             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-              <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" strokeWidth="6" />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="rgba(15, 23, 42, 0.85)"
+                stroke="#1e293b"
+                strokeWidth="6"
+              />
               <circle
                 key={`${idx}-${set}-${phase}`}
                 cx="50"
@@ -636,7 +675,7 @@ export function Player({
                 r="44"
                 fill="none"
                 stroke={ringStroke}
-                strokeWidth="6"
+                strokeWidth="6.5"
                 strokeLinecap="round"
                 strokeDasharray={`${ringCircumference}`}
                 strokeDashoffset={`${ringCircumference * (1 - pct / 100)}`}
@@ -644,11 +683,11 @@ export function Player({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight">
+              <span className="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-white">
                 {remaining >= 60 ? fmtClock(remaining) : remaining}
               </span>
               {ex.mode === "hold" && phase === "work" && (
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] font-medium text-slate-400">
                   {lang === "fr" ? "sec" : "sec"}
                 </span>
               )}
@@ -656,15 +695,15 @@ export function Player({
           </div>
         </div>
 
-        {/* Visual diagram & written steps (2-tab panel) + Replay Voice */}
-        <div className="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-2.5">
+        {/* Visual diagram & written steps (2-tab studio panel) + Replay Voice */}
+        <div className="bg-slate-900/75 border border-slate-800/90 rounded-2xl p-2.5 shadow-lg shadow-black/25">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-slate-900/70 p-1 gap-1">
+            <div className="inline-flex rounded-xl bg-slate-950/90 border border-slate-800/80 p-1 gap-1">
               <button
                 onClick={() => setInfoTab("visual")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   infoTab === "visual"
-                    ? "bg-emerald-500 text-slate-950"
+                    ? "bg-emerald-500 text-slate-950 shadow-sm"
                     : "text-slate-300 hover:text-white"
                 }`}
               >
@@ -675,7 +714,7 @@ export function Player({
                 onClick={() => setInfoTab("steps")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   infoTab === "steps"
-                    ? "bg-emerald-500 text-slate-950"
+                    ? "bg-emerald-500 text-slate-950 shadow-sm"
                     : "text-slate-300 hover:text-white"
                 }`}
               >
@@ -685,7 +724,7 @@ export function Player({
             </div>
             <button
               onClick={replayInstructions}
-              className="px-3 py-1.5 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-xs font-medium text-slate-200 shrink-0 inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-xs font-medium text-slate-200 shrink-0 inline-flex items-center gap-1.5 transition-colors"
               title="Replay spoken instructions"
             >
               <span className="text-base leading-none">🔊</span>
@@ -697,7 +736,9 @@ export function Player({
             {infoTab === "visual" ? (
               <div className="space-y-2">
                 <ExerciseDiagram exercise={ex} lang={lang} />
-                <p className="text-amber-300 text-sm leading-snug">💡 {activeText.tip}</p>
+                <p className="text-amber-200/95 bg-amber-500/[0.07] border border-amber-500/20 rounded-xl px-3 py-2 text-[13px] leading-snug">
+                  💡 {activeText.tip}
+                </p>
               </div>
             ) : (
               <div>
@@ -706,25 +747,27 @@ export function Player({
                     <li key={i}>{s}</li>
                   ))}
                 </ol>
-                <p className="text-amber-300 text-sm mt-2.5 leading-snug">💡 {activeText.tip}</p>
+                <p className="text-amber-200/95 bg-amber-500/[0.07] border border-amber-500/20 rounded-xl px-3 py-2 text-[13px] mt-2.5 leading-snug">
+                  💡 {activeText.tip}
+                </p>
               </div>
             )}
           </div>
         </div>
 
         {/* Thumb-zone bottom dock */}
-        <div className="mt-auto pt-2 flex flex-col gap-2">
+        <div className="mt-auto pt-1.5 flex flex-col gap-2">
           {phase === "brief" && !paused ? (
             <div className="flex gap-2">
               <button
                 onClick={handleSkipTimer}
-                className="flex-1 min-h-[54px] py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-base"
+                className="flex-1 min-h-[52px] py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/15 transition-all"
               >
                 {lang === "fr" ? "C'est prêt, commencer" : "I'm ready, start now"}
               </button>
               <button
                 onClick={togglePause}
-                className="min-h-[54px] px-5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-base"
+                className="min-h-[52px] px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white font-semibold text-base transition-colors"
               >
                 ⏸
               </button>
@@ -732,10 +775,10 @@ export function Player({
           ) : (
             <button
               onClick={togglePause}
-              className={`w-full min-h-[54px] py-3.5 px-4 rounded-2xl font-bold text-lg ${
+              className={`w-full min-h-[52px] py-3 px-4 rounded-2xl font-bold text-lg transition-all ${
                 paused
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
-                  : "bg-slate-700 hover:bg-slate-600 text-white"
+                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/15"
+                  : "bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white"
               }`}
             >
               {paused
@@ -751,13 +794,13 @@ export function Player({
           <div className="flex gap-2">
             <button
               onClick={handleSkipTimer}
-              className="flex-1 min-h-[48px] py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium"
+              className="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition-colors"
             >
               {lang === "fr" ? "Passer ce minuteur" : "Skip this timer"}
             </button>
             <button
               onClick={handleSkipExercise}
-              className="flex-1 min-h-[48px] py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium"
+              className="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm font-medium transition-colors"
             >
               {isLast
                 ? lang === "fr"

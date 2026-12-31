@@ -45,4 +45,14 @@ function precacheServiceWorker(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [react(), precacheServiceWorker()],
+  build: {
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: ["three"],
+        },
+      },
+    },
+  },
 });
