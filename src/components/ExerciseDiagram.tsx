@@ -564,14 +564,6 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
         >
           {sceneItems.map((item) => item.el)}
         </svg>
-
-        {/* Subtle live cycle progress bar */}
-        <div className="h-1 bg-slate-900 w-full">
-          <div
-            className="h-full bg-gradient-to-r from-orange-500 to-red-500"
-            style={{ width: `${progress * 100}%` }}
-          />
-        </div>
       </div>
 
       {/* Active muscle pills in orange/red */}
