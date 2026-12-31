@@ -1,1124 +1,580 @@
+import { useEffect, useMemo, useState } from "react";
 import type { Exercise, Lang } from "../data/exercises";
+import { ANIMATIONS_3D } from "../data/animations3d";
+import {
+  type Camera3D,
+  type MuscleZone,
+  type ProjectedPt,
+  type Prop3D,
+  type Skeleton3D,
+  type Vec3,
+  buildSkeleton,
+  lerpPoseParams,
+  midpoint3D,
+  project3D,
+} from "../lib/body3d";
 
-type Pt = [number, number];
-type Highlight = "core" | "obliques" | "glutes" | "legs" | "shoulders" | "breath";
-type PropType = "floor" | "chair" | "wall" | "none";
+export const DIAGRAM_IDS = Object.keys(ANIMATIONS_3D);
 
-type Pose = {
-  head: Pt;
-  neck: Pt;
-  hip: Pt;
-  arms: [Pt, Pt, Pt][]; // [shoulder, elbow, hand]
-  legs: [Pt, Pt, Pt][]; // [hip, knee, foot]
-  highlight?: Highlight;
-  arrow?: [Pt, Pt];
+const W = 320;
+const H = 184;
+
+type RenderItem = {
+  z: number;
+  el: JSX.Element;
 };
 
-type ExerciseVisual = {
-  prop: PropType;
-  start: Pose;
-  end: Pose;
-};
-
-// Coordinates are in a local 136x96 frame per pose (left frame x+4, right frame x+180)
-const POSES: Record<string, ExerciseVisual> = {
-  "pull-in": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-      highlight: "breath",
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-      highlight: "core",
-      arrow: [[58, 60], [58, 72]],
-    },
-  },
-  "tai-chi-centering": {
-    prop: "chair",
-    start: {
-      head: [66, 20],
-      neck: [66, 32],
-      hip: [66, 60],
-      arms: [[[66, 35], [52, 48], [62, 54]], [[66, 35], [80, 48], [70, 54]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-      highlight: "breath",
-    },
-    end: {
-      head: [66, 20],
-      neck: [66, 32],
-      hip: [66, 60],
-      arms: [[[66, 35], [54, 48], [64, 52]], [[66, 35], [78, 48], [68, 52]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-      highlight: "core",
-      arrow: [[58, 44], [64, 50]],
-    },
-  },
-  "belly-breath": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [52, 62], [60, 68]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-      highlight: "breath",
-      arrow: [[58, 64], [58, 52]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [52, 64], [60, 72]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-      highlight: "core",
-      arrow: [[58, 54], [58, 68]],
-    },
-  },
-  "dead-bug": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 75],
-      hip: [76, 76],
-      arms: [[[44, 75], [44, 56], [44, 40]]],
-      legs: [[[76, 76], [76, 50], [102, 50]]],
-      highlight: "core",
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 75],
-      hip: [76, 76],
-      arms: [[[44, 75], [30, 66], [18, 60]], [[44, 75], [44, 56], [44, 40]]],
-      legs: [[[76, 76], [98, 66], [116, 74]], [[76, 76], [76, 50], [102, 50]]],
-      highlight: "core",
-      arrow: [[104, 56], [114, 70]],
-    },
-  },
-  "knee-plank": {
-    prop: "floor",
-    start: {
-      head: [34, 42],
-      neck: [44, 48],
-      hip: [82, 48],
-      arms: [[[44, 48], [44, 64], [44, 78]]],
-      legs: [[[82, 48], [82, 64], [98, 78]]],
-    },
-    end: {
-      head: [24, 54],
-      neck: [36, 58],
-      hip: [78, 60],
-      arms: [[[36, 58], [36, 76], [48, 76]]],
-      legs: [[[78, 60], [100, 76], [116, 74]]],
-      highlight: "core",
-    },
-  },
-  "side-plank": {
-    prop: "floor",
-    start: {
-      head: [32, 66],
-      neck: [42, 70],
-      hip: [80, 74],
-      arms: [[[42, 70], [42, 78], [54, 78]]],
-      legs: [[[80, 74], [98, 72], [86, 78]]],
-    },
-    end: {
-      head: [32, 46],
-      neck: [42, 52],
-      hip: [78, 60],
-      arms: [[[42, 52], [40, 76], [52, 76]]],
-      legs: [[[78, 60], [98, 74], [84, 78]]],
-      highlight: "obliques",
-      arrow: [[78, 70], [78, 56]],
-    },
-  },
-  "bird-dog": {
-    prop: "floor",
-    start: {
-      head: [34, 42],
-      neck: [44, 48],
-      hip: [84, 48],
-      arms: [[[44, 48], [44, 64], [44, 78]]],
-      legs: [[[84, 48], [84, 64], [100, 78]]],
-      highlight: "core",
-    },
-    end: {
-      head: [34, 42],
-      neck: [44, 48],
-      hip: [84, 48],
-      arms: [[[44, 48], [28, 46], [14, 44]], [[44, 48], [44, 64], [44, 78]]],
-      legs: [[[84, 48], [102, 46], [120, 44]], [[84, 48], [84, 64], [100, 78]]],
-      highlight: "glutes",
-      arrow: [[104, 40], [120, 40]],
-    },
-  },
-  "pelvic-tilt": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 74],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 74], [96, 52], [110, 78]]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 76],
-      hip: [74, 72],
-      arms: [[[44, 76], [58, 78], [72, 78]]],
-      legs: [[[74, 72], [96, 52], [110, 78]]],
-      highlight: "core",
-      arrow: [[70, 66], [64, 74]],
-    },
-  },
-  bridge: {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 75],
-      hip: [74, 76],
-      arms: [[[44, 75], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 54],
-      arms: [[[44, 74], [62, 78], [78, 78]]],
-      legs: [[[74, 54], [96, 52], [110, 78]]],
-      highlight: "glutes",
-      arrow: [[74, 72], [74, 58]],
-    },
-  },
-  "chair-squat": {
-    prop: "chair",
-    start: {
-      head: [80, 16],
-      neck: [80, 28],
-      hip: [80, 52],
-      arms: [[[80, 32], [94, 42], [106, 40]]],
-      legs: [[[80, 52], [82, 68], [82, 86]]],
-    },
-    end: {
-      head: [72, 26],
-      neck: [70, 38],
-      hip: [58, 58],
-      arms: [[[70, 40], [86, 42], [100, 38]]],
-      legs: [[[58, 58], [82, 60], [82, 86]]],
-      highlight: "legs",
-      arrow: [[78, 36], [66, 52]],
-    },
-  },
-  "wall-pushup": {
-    prop: "wall",
-    start: {
-      head: [58, 20],
-      neck: [62, 32],
-      hip: [52, 56],
-      arms: [[[62, 34], [84, 34], [104, 34]]],
-      legs: [[[52, 56], [46, 70], [40, 86]]],
-      highlight: "shoulders",
-    },
-    end: {
-      head: [80, 26],
-      neck: [82, 36],
-      hip: [62, 58],
-      arms: [[[82, 38], [92, 46], [104, 34]]],
-      legs: [[[62, 58], [50, 72], [40, 86]]],
-      highlight: "shoulders",
-      arrow: [[66, 30], [78, 32]],
-    },
-  },
-  "calf-raise": {
-    prop: "chair",
-    start: {
-      head: [86, 18],
-      neck: [86, 28],
-      hip: [86, 54],
-      arms: [[[86, 32], [72, 42], [60, 46]]],
-      legs: [[[86, 54], [86, 70], [86, 86]]],
-    },
-    end: {
-      head: [86, 12],
-      neck: [86, 22],
-      hip: [86, 48],
-      arms: [[[86, 26], [72, 38], [60, 46]]],
-      legs: [[[86, 48], [86, 65], [88, 82]]],
-      highlight: "legs",
-      arrow: [[98, 80], [98, 66]],
-    },
-  },
-  "wall-angel": {
-    prop: "wall",
-    start: {
-      head: [92, 16],
-      neck: [92, 28],
-      hip: [92, 54],
-      arms: [[[92, 32], [74, 36], [74, 22]]],
-      legs: [[[92, 54], [86, 70], [80, 86]]],
-      highlight: "shoulders",
-    },
-    end: {
-      head: [92, 16],
-      neck: [92, 28],
-      hip: [92, 54],
-      arms: [[[92, 32], [80, 20], [78, 8]]],
-      legs: [[[92, 54], [86, 70], [80, 86]]],
-      highlight: "shoulders",
-      arrow: [[68, 28], [68, 12]],
-    },
-  },
-  "glute-squeeze": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 74],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 74], [96, 52], [110, 78]]],
-      highlight: "glutes",
-      arrow: [[74, 62], [74, 72]],
-    },
-  },
-  "standing-side-reach": {
-    prop: "none",
-    start: {
-      head: [68, 18],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 30], [66, 18], [66, 6]], [[68, 30], [56, 42], [62, 52]]],
-      legs: [[[68, 54], [60, 70], [56, 86]], [[68, 54], [76, 70], [80, 86]]],
-      highlight: "obliques",
-    },
-    end: {
-      head: [54, 22],
-      neck: [58, 32],
-      hip: [68, 54],
-      arms: [[[58, 32], [48, 18], [40, 12]], [[58, 32], [52, 46], [62, 52]]],
-      legs: [[[68, 54], [60, 70], [56, 86]], [[68, 54], [76, 70], [80, 86]]],
-      highlight: "obliques",
-      arrow: [[62, 12], [46, 14]],
-    },
-  },
-  "plank-shoulder-taps": {
-    prop: "floor",
-    start: {
-      head: [28, 44],
-      neck: [40, 50],
-      hip: [82, 52],
-      arms: [[[40, 50], [40, 64], [40, 78]]],
-      legs: [[[82, 52], [100, 74], [116, 74]]],
-      highlight: "core",
-    },
-    end: {
-      head: [28, 44],
-      neck: [40, 50],
-      hip: [82, 52],
-      arms: [[[40, 50], [40, 64], [40, 78]], [[40, 50], [48, 56], [42, 48]]],
-      legs: [[[82, 52], [100, 74], [116, 74]]],
-      highlight: "obliques",
-      arrow: [[48, 66], [46, 50]],
-    },
-  },
-  "seated-knee-lift": {
-    prop: "chair",
-    start: {
-      head: [66, 20],
-      neck: [66, 32],
-      hip: [66, 60],
-      arms: [[[66, 36], [62, 50], [60, 60]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-    },
-    end: {
-      head: [66, 20],
-      neck: [66, 32],
-      hip: [66, 60],
-      arms: [[[66, 36], [62, 50], [60, 60]]],
-      legs: [[[66, 60], [88, 46], [92, 68]], [[66, 60], [88, 62], [88, 84]]],
-      highlight: "core",
-      arrow: [[98, 62], [98, 48]],
-    },
-  },
-  "foot-lifts": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [76, 50], [102, 50]]],
-      highlight: "core",
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [88, 64], [112, 70]]],
-      highlight: "core",
-      arrow: [[104, 52], [112, 66]],
-    },
-  },
-  "good-morning": {
-    prop: "none",
-    start: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [76, 40], [66, 40]]],
-      legs: [[[68, 54], [68, 70], [68, 86]]],
-    },
-    end: {
-      head: [96, 34],
-      neck: [86, 40],
-      hip: [58, 54],
-      arms: [[[86, 40], [92, 50], [82, 48]]],
-      legs: [[[58, 54], [62, 70], [64, 86]]],
-      highlight: "glutes",
-      arrow: [[76, 28], [92, 34]],
-    },
-  },
-  walk: {
-    prop: "floor",
-    start: {
-      head: [64, 16],
-      neck: [64, 28],
-      hip: [62, 54],
-      arms: [[[64, 30], [74, 42], [84, 44]], [[64, 30], [54, 42], [46, 48]]],
-      legs: [[[62, 54], [74, 68], [82, 82]], [[62, 54], [52, 68], [44, 82]]],
-      highlight: "legs",
-    },
-    end: {
-      head: [72, 16],
-      neck: [72, 28],
-      hip: [70, 54],
-      arms: [[[72, 30], [84, 40], [92, 38]], [[72, 30], [60, 42], [52, 46]]],
-      legs: [[[70, 54], [84, 66], [92, 82]], [[70, 54], [58, 68], [50, 82]]],
-      highlight: "breath",
-      arrow: [[44, 22], [60, 22]],
-    },
-  },
-  "toe-taps": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [76, 50], [102, 50]]],
-      highlight: "core",
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [76, 50], [102, 50]], [[74, 76], [92, 60], [108, 78]]],
-      highlight: "core",
-      arrow: [[104, 54], [108, 72]],
-    },
-  },
-  "heel-slides": {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 76], [96, 52], [108, 78]]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [58, 78], [72, 78]]],
-      legs: [[[74, 76], [96, 52], [108, 78]], [[74, 76], [98, 76], [122, 78]]],
-      highlight: "core",
-      arrow: [[106, 72], [122, 72]],
-    },
-  },
-  clamshell: {
-    prop: "floor",
-    start: {
-      head: [32, 68],
-      neck: [44, 72],
-      hip: [78, 74],
-      arms: [[[44, 72], [32, 66], [28, 72]]],
-      legs: [[[78, 74], [98, 62], [86, 78]]],
-      highlight: "glutes",
-    },
-    end: {
-      head: [32, 68],
-      neck: [44, 72],
-      hip: [78, 74],
-      arms: [[[44, 72], [32, 66], [28, 72]]],
-      legs: [[[78, 74], [96, 46], [86, 78]], [[78, 74], [98, 64], [86, 78]]],
-      highlight: "glutes",
-      arrow: [[104, 62], [102, 46]],
-    },
-  },
-  "side-leg-lift": {
-    prop: "floor",
-    start: {
-      head: [28, 68],
-      neck: [40, 72],
-      hip: [74, 74],
-      arms: [[[40, 72], [30, 66], [26, 72]]],
-      legs: [[[74, 74], [96, 74], [116, 76]]],
-    },
-    end: {
-      head: [28, 68],
-      neck: [40, 72],
-      hip: [74, 74],
-      arms: [[[40, 72], [30, 66], [26, 72]]],
-      legs: [[[74, 74], [96, 56], [118, 48]], [[74, 74], [96, 74], [116, 76]]],
-      highlight: "obliques",
-      arrow: [[116, 70], [118, 52]],
-    },
-  },
-  "donkey-kick": {
-    prop: "floor",
-    start: {
-      head: [34, 42],
-      neck: [44, 48],
-      hip: [84, 48],
-      arms: [[[44, 48], [44, 64], [44, 78]]],
-      legs: [[[84, 48], [84, 64], [100, 78]]],
-    },
-    end: {
-      head: [34, 42],
-      neck: [44, 48],
-      hip: [84, 48],
-      arms: [[[44, 48], [44, 64], [44, 78]]],
-      legs: [[[84, 48], [104, 46], [104, 30]], [[84, 48], [84, 64], [100, 78]]],
-      highlight: "glutes",
-      arrow: [[98, 62], [110, 42]],
-    },
-  },
-  "wall-sit": {
-    prop: "wall",
-    start: {
-      head: [92, 16],
-      neck: [92, 28],
-      hip: [92, 54],
-      arms: [[[92, 32], [88, 46], [86, 56]]],
-      legs: [[[92, 54], [84, 70], [76, 86]]],
-    },
-    end: {
-      head: [92, 34],
-      neck: [92, 44],
-      hip: [92, 66],
-      arms: [[[92, 48], [84, 58], [76, 62]]],
-      legs: [[[92, 66], [68, 66], [68, 86]]],
-      highlight: "legs",
-      arrow: [[82, 28], [82, 44]],
-    },
-  },
-  "standing-march": {
-    prop: "chair",
-    start: {
-      head: [84, 16],
-      neck: [84, 28],
-      hip: [84, 54],
-      arms: [[[84, 32], [70, 42], [60, 46]]],
-      legs: [[[84, 54], [84, 70], [84, 86]]],
-    },
-    end: {
-      head: [84, 16],
-      neck: [84, 28],
-      hip: [84, 54],
-      arms: [[[84, 32], [70, 42], [60, 46]]],
-      legs: [[[84, 54], [102, 50], [102, 70]], [[84, 54], [84, 70], [84, 86]]],
-      highlight: "core",
-      arrow: [[98, 70], [98, 54]],
-    },
-  },
-  "cat-cow": {
-    prop: "floor",
-    start: {
-      head: [32, 38],
-      neck: [44, 50],
-      hip: [84, 50],
-      arms: [[[44, 50], [44, 64], [44, 78]]],
-      legs: [[[84, 50], [84, 64], [100, 78]]],
-      highlight: "core",
-      arrow: [[64, 46], [64, 56]],
-    },
-    end: {
-      head: [34, 54],
-      neck: [44, 44],
-      hip: [84, 46],
-      arms: [[[44, 44], [44, 62], [44, 78]]],
-      legs: [[[84, 46], [84, 64], [100, 78]]],
-      highlight: "core",
-      arrow: [[64, 52], [64, 36]],
-    },
-  },
-  "seated-twist": {
-    prop: "chair",
-    start: {
-      head: [66, 20],
-      neck: [66, 32],
-      hip: [66, 60],
-      arms: [[[66, 36], [76, 44], [64, 44]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-    },
-    end: {
-      head: [68, 20],
-      neck: [68, 32],
-      hip: [66, 60],
-      arms: [[[68, 36], [84, 40], [74, 42]], [[68, 36], [56, 42], [64, 42]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-      highlight: "obliques",
-      arrow: [[56, 28], [80, 28]],
-    },
-  },
-  "cloud-hands": {
-    prop: "none",
-    start: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [52, 34], [58, 26]], [[68, 32], [82, 46], [72, 48]]],
-      legs: [[[68, 54], [54, 70], [50, 86]], [[68, 54], [82, 70], [86, 86]]],
-      highlight: "obliques",
-    },
-    end: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [84, 34], [78, 26]], [[68, 32], [54, 46], [64, 48]]],
-      legs: [[[68, 54], [54, 70], [50, 86]], [[68, 54], [82, 70], [86, 86]]],
-      highlight: "obliques",
-      arrow: [[54, 24], [82, 24]],
-    },
-  },
-  "part-wild-horse": {
-    prop: "none",
-    start: {
-      head: [62, 16],
-      neck: [62, 28],
-      hip: [62, 54],
-      arms: [[[62, 32], [74, 42], [68, 48]]],
-      legs: [[[62, 54], [56, 70], [52, 86]], [[62, 54], [70, 70], [74, 86]]],
-    },
-    end: {
-      head: [76, 18],
-      neck: [74, 30],
-      hip: [70, 56],
-      arms: [[[74, 32], [90, 34], [102, 28]], [[74, 32], [60, 44], [54, 54]]],
-      legs: [[[70, 56], [90, 68], [94, 86]], [[70, 56], [52, 70], [42, 86]]],
-      highlight: "legs",
-      arrow: [[82, 24], [98, 24]],
-    },
-  },
-  "golden-rooster": {
-    prop: "none",
-    start: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [58, 44], [56, 54]], [[68, 32], [78, 44], [80, 54]]],
-      legs: [[[68, 54], [62, 70], [62, 86]], [[68, 54], [74, 70], [74, 86]]],
-    },
-    end: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [82, 22], [80, 10]], [[68, 32], [56, 44], [52, 54]]],
-      legs: [[[68, 54], [86, 50], [86, 70]], [[68, 54], [64, 70], [64, 86]]],
-      highlight: "core",
-      arrow: [[92, 68], [92, 50]],
-    },
-  },
-  "tai-chi-willow": {
-    prop: "chair",
-    start: {
-      head: [66, 18],
-      neck: [66, 30],
-      hip: [66, 60],
-      arms: [[[66, 34], [76, 48], [84, 58]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-      highlight: "breath",
-    },
-    end: {
-      head: [84, 34],
-      neck: [76, 40],
-      hip: [66, 60],
-      arms: [[[76, 40], [86, 54], [92, 64]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-      highlight: "core",
-      arrow: [[74, 24], [88, 32]],
-    },
-  },
-  "dragon-twist": {
-    prop: "chair",
-    start: {
-      head: [66, 18],
-      neck: [66, 30],
-      hip: [66, 60],
-      arms: [[[66, 34], [76, 42], [66, 42]]],
-      legs: [[[66, 60], [88, 62], [88, 84]]],
-    },
-    end: {
-      head: [70, 20],
-      neck: [70, 32],
-      hip: [66, 60],
-      arms: [[[70, 34], [84, 38], [76, 42]], [[70, 34], [58, 40], [66, 42]]],
-      legs: [[[66, 60], [86, 46], [90, 68]], [[66, 60], [88, 62], [88, 84]]],
-      highlight: "obliques",
-      arrow: [[94, 62], [94, 48]],
-    },
-  },
-  "horse-stance-breath": {
-    prop: "none",
-    start: {
-      head: [68, 16],
-      neck: [68, 28],
-      hip: [68, 54],
-      arms: [[[68, 32], [54, 44], [62, 50]], [[68, 32], [82, 44], [74, 50]]],
-      legs: [[[68, 54], [54, 70], [50, 86]], [[68, 54], [82, 70], [86, 86]]],
-    },
-    end: {
-      head: [68, 26],
-      neck: [68, 38],
-      hip: [68, 62],
-      arms: [[[68, 40], [52, 46], [62, 48]], [[68, 40], [84, 46], [74, 48]]],
-      legs: [[[68, 62], [48, 68], [44, 86]], [[68, 62], [88, 68], [92, 86]]],
-      highlight: "legs",
-      arrow: [[68, 18], [68, 28]],
-    },
-  },
-  "pushing-waves": {
-    prop: "none",
-    start: {
-      head: [60, 18],
-      neck: [60, 30],
-      hip: [60, 56],
-      arms: [[[60, 34], [64, 44], [72, 38]]],
-      legs: [[[60, 56], [48, 70], [44, 86]], [[60, 56], [78, 70], [84, 86]]],
-    },
-    end: {
-      head: [74, 18],
-      neck: [74, 30],
-      hip: [74, 56],
-      arms: [[[74, 34], [90, 34], [104, 34]]],
-      legs: [[[74, 56], [88, 68], [90, 86]], [[74, 56], [56, 70], [44, 86]]],
-      highlight: "core",
-      arrow: [[76, 26], [96, 26]],
-    },
-  },
-  stretch: {
-    prop: "floor",
-    start: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [60, 78], [74, 78]]],
-      legs: [[[74, 76], [96, 52], [110, 78]]],
-    },
-    end: {
-      head: [28, 70],
-      neck: [40, 74],
-      hip: [74, 76],
-      arms: [[[44, 74], [62, 62], [74, 52]]],
-      legs: [[[74, 76], [74, 52], [90, 62]]],
-      highlight: "glutes",
-      arrow: [[98, 56], [80, 52]],
-    },
-  },
-};
-
-const SCALE_X = 1.04;
-const SCALE_Y = 1.08;
-const PAD_X = 2;
-const PAD_Y = 18;
-
-function px(ox: number, x: number): number {
-  return ox + PAD_X + x * SCALE_X;
+function projectQuad(
+  pts: [Vec3, Vec3, Vec3, Vec3],
+  cam: Camera3D,
+  rot90: boolean
+): { poly: string; z: number } {
+  const p = pts.map((v) => project3D(v, cam, W, H, rot90));
+  const z = (p[0].z + p[1].z + p[2].z + p[3].z) / 4;
+  return {
+    poly: p.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" "),
+    z,
+  };
 }
 
-function py(y: number): number {
-  return PAD_Y + y * SCALE_Y;
-}
+function buildPropItems(prop: Prop3D, cam: Camera3D, rot90: boolean): RenderItem[] {
+  const items: RenderItem[] = [];
 
-function renderProp(prop: PropType, ox: number) {
-  if (prop === "floor") {
-    return (
-      <rect
-        x={ox + 8}
-        y={py(80)}
-        width={128}
-        height={7}
-        rx={3.5}
-        fill="#1e293b"
-        stroke="#334155"
-        strokeWidth="1.2"
-      />
+  if (prop === "mat") {
+    const mat = projectQuad(
+      [
+        [-0.36, 0.0, -0.92],
+        [0.36, 0.0, -0.92],
+        [0.36, 0.0, 0.92],
+        [-0.36, 0.0, 0.92],
+      ],
+      cam,
+      rot90
     );
-  }
-  if (prop === "chair") {
-    return (
-      <g>
-        {/* Chair backrest & legs */}
-        <line
-          x1={px(ox, 52)}
-          y1={py(32)}
-          x2={px(ox, 52)}
-          y2={py(86)}
-          stroke="#475569"
-          strokeWidth="3.5"
-          strokeLinecap="round"
+    items.push({
+      z: mat.z - 2,
+      el: (
+        <polygon
+          key="prop-mat"
+          points={mat.poly}
+          fill="#1e293b"
+          stroke="#334155"
+          strokeWidth="1.5"
         />
-        <line
-          x1={px(ox, 82)}
-          y1={py(64)}
-          x2={px(ox, 82)}
-          y2={py(86)}
-          stroke="#475569"
-          strokeWidth="3.5"
-          strokeLinecap="round"
+      ),
+    });
+  } else if (prop === "floor") {
+    const floor = projectQuad(
+      [
+        [-0.55, 0.0, -0.55],
+        [0.55, 0.0, -0.55],
+        [0.55, 0.0, 0.55],
+        [-0.55, 0.0, 0.55],
+      ],
+      cam,
+      rot90
+    );
+    items.push({
+      z: floor.z - 2,
+      el: (
+        <polygon
+          key="prop-floor"
+          points={floor.poly}
+          fill="#1e293b"
+          fillOpacity={0.75}
+          stroke="#334155"
+          strokeWidth="1.4"
         />
-        {/* Seat cushion */}
-        <rect
-          x={px(ox, 50)}
-          y={py(61)}
-          width={36}
-          height={6}
-          rx={3}
-          fill="#334155"
-          stroke="#475569"
+      ),
+    });
+  } else if (prop === "chair") {
+    const floor = projectQuad(
+      [
+        [-0.45, 0.0, -0.45],
+        [0.45, 0.0, -0.45],
+        [0.45, 0.0, 0.45],
+        [-0.45, 0.0, 0.45],
+      ],
+      cam,
+      rot90
+    );
+    const seat = projectQuad(
+      [
+        [-0.22, 0.46, -0.22],
+        [0.22, 0.46, -0.22],
+        [0.22, 0.46, 0.18],
+        [-0.22, 0.46, 0.18],
+      ],
+      cam,
+      rot90
+    );
+    const back = projectQuad(
+      [
+        [-0.21, 0.46, -0.22],
+        [0.21, 0.46, -0.22],
+        [0.21, 0.94, -0.24],
+        [-0.21, 0.94, -0.24],
+      ],
+      cam,
+      rot90
+    );
+    const legCoords: [Vec3, Vec3][] = [
+      [[-0.2, 0.46, -0.2], [-0.2, 0, -0.2]],
+      [[0.2, 0.46, -0.2], [0.2, 0, -0.2]],
+      [[-0.2, 0.46, 0.16], [-0.2, 0, 0.16]],
+      [[0.2, 0.46, 0.16], [0.2, 0, 0.16]],
+    ];
+    items.push({
+      z: floor.z - 2.2,
+      el: (
+        <polygon
+          key="prop-chair-floor"
+          points={floor.poly}
+          fill="#1e293b"
+          fillOpacity={0.5}
+          stroke="#334155"
           strokeWidth="1.2"
         />
-        {/* Floor line */}
-        <line
-          x1={ox + 10}
-          y1={py(87)}
-          x2={ox + 134}
-          y2={py(87)}
-          stroke="#334155"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      </g>
-    );
-  }
-  if (prop === "wall") {
-    return (
-      <g>
-        <rect
-          x={px(ox, 105)}
-          y={py(4)}
-          width={10}
-          height={86}
-          rx={2}
-          fill="#1e293b"
+      ),
+    });
+    legCoords.forEach(([a, b], i) => {
+      const pa = project3D(a, cam, W, H, rot90);
+      const pb = project3D(b, cam, W, H, rot90);
+      items.push({
+        z: (pa.z + pb.z) / 2 - 0.8,
+        el: (
+          <line
+            key={`chair-leg-${i}`}
+            x1={pa.x}
+            y1={pa.y}
+            x2={pb.x}
+            y2={pb.y}
+            stroke="#475569"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        ),
+      });
+    });
+    items.push({
+      z: seat.z - 0.6,
+      el: (
+        <polygon
+          key="prop-chair-seat"
+          points={seat.poly}
+          fill="#334155"
           stroke="#475569"
           strokeWidth="1.5"
         />
-        <line
-          x1={ox + 12}
-          y1={py(88)}
-          x2={px(ox, 115)}
-          y2={py(88)}
+      ),
+    });
+    items.push({
+      z: back.z - 0.7,
+      el: (
+        <polygon
+          key="prop-chair-back"
+          points={back.poly}
+          fill="#1e293b"
+          fillOpacity={0.9}
+          stroke="#475569"
+          strokeWidth="1.5"
+        />
+      ),
+    });
+  } else if (prop === "wall") {
+    const wall = projectQuad(
+      [
+        [-0.55, 0.0, 0.34],
+        [0.55, 0.0, 0.34],
+        [0.55, 1.82, 0.34],
+        [-0.55, 1.82, 0.34],
+      ],
+      cam,
+      rot90
+    );
+    const floor = projectQuad(
+      [
+        [-0.55, 0.0, -0.45],
+        [0.55, 0.0, -0.45],
+        [0.55, 0.0, 0.34],
+        [-0.55, 0.0, 0.34],
+      ],
+      cam,
+      rot90
+    );
+    items.push({
+      z: floor.z - 2,
+      el: (
+        <polygon
+          key="prop-wall-floor"
+          points={floor.poly}
+          fill="#1e293b"
+          fillOpacity={0.7}
           stroke="#334155"
-          strokeWidth="1.8"
-          strokeLinecap="round"
+          strokeWidth="1.2"
         />
-      </g>
-    );
+      ),
+    });
+    items.push({
+      z: wall.z - 1.5,
+      el: (
+        <polygon
+          key="prop-wall-panel"
+          points={wall.poly}
+          fill="#1e293b"
+          fillOpacity={0.55}
+          stroke="#475569"
+          strokeWidth="1.5"
+        />
+      ),
+    });
   }
-  return (
-    <line
-      x1={ox + 18}
-      y1={py(88)}
-      x2={ox + 126}
-      y2={py(88)}
-      stroke="#334155"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-  );
+
+  return items;
 }
 
-function renderHighlight(pose: Pose, ox: number) {
-  const h = pose.highlight;
-  if (!h) return null;
-
-  const nx = px(ox, pose.neck[0]);
-  const ny = py(pose.neck[1]);
-  const hx = px(ox, pose.hip[0]);
-  const hy = py(pose.hip[1]);
-  const midX = (nx + hx) / 2;
-  const midY = (ny + hy) / 2;
-  const angleDeg = (Math.atan2(hy - ny, hx - nx) * 180) / Math.PI;
-
-  if (h === "core") {
-    return (
-      <ellipse
-        cx={midX}
-        cy={midY}
-        rx={14}
-        ry={8.5}
-        transform={`rotate(${angleDeg} ${midX} ${midY})`}
-        fill="#10b981"
-        fillOpacity={0.35}
-        stroke="#34d399"
-        strokeWidth="1.8"
-      />
-    );
+function getMuscleAnchor(zone: MuscleZone, skel: Skeleton3D): Vec3[] {
+  switch (zone) {
+    case "abs":
+      return [midpoint3D(skel.waist, skel.chest)];
+    case "lowerAbs":
+      return [midpoint3D(skel.pelvis, skel.waist)];
+    case "obliques":
+      return [
+        midpoint3D(skel.lWaist, skel.lShoulder),
+        midpoint3D(skel.rWaist, skel.rShoulder),
+      ];
+    case "glutes":
+      return [skel.lHip, skel.rHip];
+    case "quads":
+      return [midpoint3D(skel.lHip, skel.lKnee), midpoint3D(skel.rHip, skel.rKnee)];
+    case "hamstrings":
+      return [midpoint3D(skel.lHip, skel.lKnee), midpoint3D(skel.rHip, skel.rKnee)];
+    case "calves":
+      return [midpoint3D(skel.lKnee, skel.lAnkle), midpoint3D(skel.rKnee, skel.rAnkle)];
+    case "shoulders":
+      return [skel.lShoulder, skel.rShoulder];
+    case "upperBack":
+      return [midpoint3D(skel.chest, skel.neck)];
+    case "chest":
+      return [skel.chest];
+    case "lowerBack":
+      return [skel.waist];
+    case "diaphragm":
+      return [midpoint3D(skel.waist, skel.chest)];
   }
-  if (h === "obliques") {
-    return (
-      <ellipse
-        cx={midX}
-        cy={midY}
-        rx={15}
-        ry={9.5}
-        transform={`rotate(${angleDeg} ${midX} ${midY})`}
-        fill="#f59e0b"
-        fillOpacity={0.3}
-        stroke="#fbbf24"
-        strokeWidth="1.8"
-      />
-    );
-  }
-  if (h === "breath") {
-    return (
-      <g fill="none" stroke="#38bdf8" strokeWidth="1.8" strokeOpacity={0.8}>
-        <circle cx={midX} cy={midY} r={8.5} fill="#38bdf8" fillOpacity={0.14} />
-        <circle cx={midX} cy={midY} r={14} strokeDasharray="3.5 3" />
-      </g>
-    );
-  }
-  if (h === "glutes") {
-    return (
-      <circle
-        cx={hx}
-        cy={hy}
-        r={11}
-        fill="#10b981"
-        fillOpacity={0.35}
-        stroke="#34d399"
-        strokeWidth="1.8"
-      />
-    );
-  }
-  if (h === "shoulders") {
-    return (
-      <circle
-        cx={nx}
-        cy={ny + 2}
-        r={11}
-        fill="#f59e0b"
-        fillOpacity={0.3}
-        stroke="#fbbf24"
-        strokeWidth="1.8"
-      />
-    );
-  }
-
-  const firstLeg = pose.legs[0];
-  const lx1 = px(ox, firstLeg[0][0]);
-  const ly1 = py(firstLeg[0][1]);
-  const lx2 = px(ox, firstLeg[1][0]);
-  const ly2 = py(firstLeg[1][1]);
-  const legMidX = (lx1 + lx2) / 2;
-  const legMidY = (ly1 + ly2) / 2;
-  const legAngle = (Math.atan2(ly2 - ly1, lx2 - lx1) * 180) / Math.PI;
-  return (
-    <ellipse
-      cx={legMidX}
-      cy={legMidY}
-      rx={12}
-      ry={7.5}
-      transform={`rotate(${legAngle} ${legMidX} ${legMidY})`}
-      fill="#10b981"
-      fillOpacity={0.35}
-      stroke="#34d399"
-      strokeWidth="1.8"
-    />
-  );
 }
 
-function renderPose(pose: Pose, ox: number) {
-  const headX = px(ox, pose.head[0]);
-  const headY = py(pose.head[1]);
-  const neckX = px(ox, pose.neck[0]);
-  const neckY = py(pose.neck[1]);
-  const hipX = px(ox, pose.hip[0]);
-  const hipY = py(pose.hip[1]);
+function renderMuscleGlow(
+  muscles: MuscleZone[],
+  skel: Skeleton3D,
+  cam: Camera3D,
+  rot90: boolean
+): RenderItem[] {
+  const items: RenderItem[] = [];
+  const effort = Math.max(0.25, Math.min(1, skel.effort));
 
-  // Subtle facing dot so orientation (supine vs prone vs upright) is unmistakable
-  const dx = headX - neckX;
-  const dy = headY - neckY;
-  const faceX = Math.abs(dy) < 4 ? headX + (dx < 0 ? 1 : -1) * 2.5 : headX;
-  const faceY = Math.abs(dy) < 4 ? headY - 3.2 : headY - 1.5;
+  muscles.forEach((zone) => {
+    const anchors = getMuscleAnchor(zone, skel);
+    anchors.forEach((pt3, i) => {
+      const p = project3D(pt3, cam, W, H, rot90);
+      const isBreath = zone === "diaphragm";
+      const rBase =
+        zone === "abs" || zone === "chest" || zone === "upperBack"
+          ? 14
+          : zone === "lowerAbs" || zone === "lowerBack"
+            ? 12
+            : 10.5;
+      const pulse = isBreath ? 0.8 + skel.breath * 0.45 : 0.85 + effort * 0.35;
+      const r = rBase * pulse;
 
-  return (
-    <g>
-      {renderHighlight(pose, ox)}
+      items.push({
+        z: p.z + 0.25,
+        el: (
+          <g key={`muscle-${zone}-${i}`}>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={r * 1.25}
+              fill={isBreath ? "#f97316" : "#ef4444"}
+              fillOpacity={0.18 + effort * 0.24}
+            />
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={r * 0.72}
+              fill="#f97316"
+              fillOpacity={0.38 + effort * 0.42}
+              stroke="#ef4444"
+              strokeWidth="1.4"
+              strokeOpacity={0.7 + effort * 0.3}
+            />
+          </g>
+        ),
+      });
+    });
+  });
 
-      {/* Background arm & leg first so foreground limbs read clearly */}
-      {pose.legs.slice(1).map((leg, i) => (
-        <polyline
-          key={`leg-bg-${i}`}
-          points={leg.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
-          fill="none"
-          stroke="#64748b"
-          strokeWidth="5.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-      {pose.arms.slice(1).map((arm, i) => (
-        <polyline
-          key={`arm-bg-${i}`}
-          points={arm.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
-          fill="none"
-          stroke="#64748b"
-          strokeWidth="4.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-
-      {/* Torso capsule */}
-      <line
-        x1={neckX}
-        y1={neckY}
-        x2={hipX}
-        y2={hipY}
-        stroke="#e2e8f0"
-        strokeWidth="10.5"
-        strokeLinecap="round"
-      />
-
-      {/* Foreground leg */}
-      {pose.legs.slice(0, 1).map((leg, i) => (
-        <polyline
-          key={`leg-fg-${i}`}
-          points={leg.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
-          fill="none"
-          stroke="#f8fafc"
-          strokeWidth="6.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-
-      {/* Foreground arm */}
-      {pose.arms.slice(0, 1).map((arm, i) => (
-        <polyline
-          key={`arm-fg-${i}`}
-          points={arm.map(([x, y]) => `${px(ox, x)},${py(y)}`).join(" ")}
-          fill="none"
-          stroke="#f1f5f9"
-          strokeWidth="5.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-
-      {/* Subtle joint accents */}
-      <circle cx={neckX} cy={neckY} r="2.8" fill="#94a3b8" />
-      <circle cx={hipX} cy={hipY} r="3.2" fill="#94a3b8" />
-
-      {/* Head */}
-      <circle cx={headX} cy={headY} r="8.2" fill="#f8fafc" />
-      <circle cx={faceX} cy={faceY} r="1.5" fill="#0f172a" fillOpacity="0.45" />
-
-      {/* Bold motion arrow */}
-      {pose.arrow && (
-        <line
-          x1={px(ox, pose.arrow[0][0])}
-          y1={py(pose.arrow[0][1])}
-          x2={px(ox, pose.arrow[1][0])}
-          y2={py(pose.arrow[1][1])}
-          stroke="#fbbf24"
-          strokeWidth="2.6"
-          strokeDasharray="4 2.5"
-          markerEnd="url(#bc-arrow)"
-        />
-      )}
-    </g>
-  );
+  return items;
 }
-
-export const DIAGRAM_IDS = Object.keys(POSES);
 
 export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: Lang }) {
-  const visual = POSES[exercise.id] ?? POSES["pull-in"];
+  const anim = ANIMATIONS_3D[exercise.id] ?? ANIMATIONS_3D["pull-in"];
+  const [playing, setPlaying] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [rotated90, setRotated90] = useState(Boolean(anim.vertical));
+
+  // Reset rotation preference whenever exercise changes
+  useEffect(() => {
+    setRotated90(Boolean(anim.vertical));
+    setProgress(0);
+    setPlaying(true);
+  }, [exercise.id, anim.vertical]);
+
+  // Movie-like rAF animation loop
+  useEffect(() => {
+    if (!playing || anim.keyframes.length < 2) return;
+    let rafId = 0;
+    let startTs = performance.now() - progress * anim.durationMs;
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        startTs = now - progress * anim.durationMs;
+      } else {
+        const p = ((now - startTs) % anim.durationMs) / anim.durationMs;
+        setProgress(p);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, exercise.id, anim.durationMs]);
+
+  // Interpolate current 3D pose from keyframes
+  const poseParams = useMemo(() => {
+    const frames = anim.keyframes;
+    if (frames.length === 1) return frames[0];
+    const segCount = frames.length - 1;
+    const scaled = progress * segCount;
+    const idx = Math.min(segCount - 1, Math.floor(scaled));
+    const localT = scaled - idx;
+    return lerpPoseParams(frames[idx], frames[idx + 1], localT);
+  }, [anim.keyframes, progress]);
+
+  const skel = useMemo(() => buildSkeleton(poseParams), [poseParams]);
+
+  // Build effective camera (adjust zoom slightly when rotated 90° so figure fills the wide frame)
+  const cam: Camera3D = useMemo(() => {
+    if (rotated90) {
+      return {
+        ...anim.camera,
+        zoom: anim.camera.zoom * 1.12,
+      };
+    }
+    return anim.camera;
+  }, [anim.camera, rotated90]);
+
+  const sceneItems = useMemo(() => {
+    const items: RenderItem[] = [...buildPropItems(anim.prop, cam, rotated90)];
+
+    const proj = (v: Vec3): ProjectedPt => project3D(v, cam, W, H, rotated90);
+
+    // Volumetric torso & pelvis quads
+    const upperTorso = projectQuad(
+      [skel.lShoulder, skel.rShoulder, skel.rWaist, skel.lWaist],
+      cam,
+      rotated90
+    );
+    const lowerTorso = projectQuad(
+      [skel.lWaist, skel.rWaist, skel.rHip, skel.lHip],
+      cam,
+      rotated90
+    );
+
+    items.push({
+      z: upperTorso.z,
+      el: (
+        <polygon
+          key="torso-upper"
+          points={upperTorso.poly}
+          fill="#cbd5e1"
+          stroke="#94a3b8"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      ),
+    });
+    items.push({
+      z: lowerTorso.z - 0.02,
+      el: (
+        <polygon
+          key="torso-lower"
+          points={lowerTorso.poly}
+          fill="#94a3b8"
+          stroke="#64748b"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      ),
+    });
+
+    // Limb segments with depth-aware shading
+    const addSegment = (
+      key: string,
+      a: Vec3,
+      b: Vec3,
+      width: number,
+      side: "left" | "right" | "mid"
+    ) => {
+      const pa = proj(a);
+      const pb = proj(b);
+      const z = (pa.z + pb.z) / 2;
+      const isFront = z > 0;
+      const color =
+        side === "mid"
+          ? "#e2e8f0"
+          : isFront
+            ? "#f8fafc"
+            : "#94a3b8";
+      items.push({
+        z,
+        el: (
+          <line
+            key={key}
+            x1={pa.x}
+            y1={pa.y}
+            x2={pb.x}
+            y2={pb.y}
+            stroke={color}
+            strokeWidth={width}
+            strokeLinecap="round"
+          />
+        ),
+      });
+    };
+
+    const addJoint = (key: string, pt: Vec3, r: number) => {
+      const p = proj(pt);
+      items.push({
+        z: p.z + 0.03,
+        el: <circle key={key} cx={p.x} cy={p.y} r={r} fill="#cbd5e1" />,
+      });
+    };
+
+    // Neck
+    addSegment("neck", skel.chest, skel.neck, 6, "mid");
+
+    // Arms
+    addSegment("l-uarm", skel.lShoulder, skel.lElbow, 7.2, "left");
+    addSegment("l-farm", skel.lElbow, skel.lWrist, 5.8, "left");
+    addSegment("r-uarm", skel.rShoulder, skel.rElbow, 7.2, "right");
+    addSegment("r-farm", skel.rElbow, skel.rWrist, 5.8, "right");
+
+    // Legs & feet
+    addSegment("l-thigh", skel.lHip, skel.lKnee, 9.2, "left");
+    addSegment("l-shin", skel.lKnee, skel.lAnkle, 7.4, "left");
+    addSegment("l-foot", skel.lAnkle, skel.lToe, 5.2, "left");
+    addSegment("r-thigh", skel.rHip, skel.rKnee, 9.2, "right");
+    addSegment("r-shin", skel.rKnee, skel.rAnkle, 7.4, "right");
+    addSegment("r-foot", skel.rAnkle, skel.rToe, 5.2, "right");
+
+    // Joints
+    addJoint("j-lsh", skel.lShoulder, 3.8);
+    addJoint("j-rsh", skel.rShoulder, 3.8);
+    addJoint("j-lel", skel.lElbow, 3);
+    addJoint("j-rel", skel.rElbow, 3);
+    addJoint("j-lkn", skel.lKnee, 3.8);
+    addJoint("j-rkn", skel.rKnee, 3.8);
+
+    // Head + facing dot
+    const pHead = proj(skel.head);
+    const pFace = proj([
+      skel.head[0] + skel.faceDir[0] * 0.08,
+      skel.head[1] + skel.faceDir[1] * 0.08,
+      skel.head[2] + skel.faceDir[2] * 0.08,
+    ]);
+    items.push({
+      z: pHead.z + 0.06,
+      el: (
+        <g key="head">
+          <circle cx={pHead.x} cy={pHead.y} r={11.5} fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+          <circle cx={pFace.x} cy={pFace.y} r={2.2} fill="#0f172a" fillOpacity={0.55} />
+        </g>
+      ),
+    });
+
+    // Orange / red muscle activation highlights
+    items.push(...renderMuscleGlow(anim.muscles, skel, cam, rotated90));
+
+    return items.sort((a, b) => a.z - b.z);
+  }, [anim.prop, anim.muscles, cam, rotated90, skel]);
+
   const muscles = exercise.muscles[lang];
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl bg-slate-900/75 border border-slate-700/60 p-1.5">
+      <div className="relative rounded-xl bg-slate-950/80 border border-slate-700/70 overflow-hidden">
+        {/* Top corner controls: 90° rotation pill (for vertical exercises) + Play/Pause */}
+        <div className="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none">
+          {anim.vertical ? (
+            <button
+              onClick={() => setRotated90((r) => !r)}
+              className="pointer-events-auto px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1"
+              title="Toggle 90° wide view"
+            >
+              <span>↻</span>
+              <span>
+                {rotated90
+                  ? lang === "fr"
+                    ? "90° · Tourner"
+                    : "90° · Tilt phone"
+                  : "0°"}
+              </span>
+            </button>
+          ) : (
+            <span className="px-2 py-0.5 rounded-md bg-slate-900/70 text-[10px] font-semibold text-slate-400">
+              3D
+            </span>
+          )}
+
+          <button
+            onClick={() => setPlaying((p) => !p)}
+            className="pointer-events-auto w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-xs text-slate-200 flex items-center justify-center"
+            aria-label={playing ? "Pause animation" : "Play animation"}
+          >
+            {playing ? "⏸" : "▶"}
+          </button>
+        </div>
+
         <svg
-          viewBox="0 0 320 138"
-          className="w-full h-auto max-h-44 sm:max-h-48"
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full h-auto max-h-52 sm:max-h-56 block"
           role="img"
           aria-label={exercise.name}
         >
-          <defs>
-            <marker
-              id="bc-arrow"
-              markerWidth="8"
-              markerHeight="8"
-              refX="5"
-              refY="4"
-              orient="auto"
-            >
-              <path d="M0,0.5 L7,4 L0,7.5 Z" fill="#fbbf24" />
-            </marker>
-          </defs>
-
-          {/* Left frame: Start */}
-          <rect x="2" y="4" width="144" height="128" rx="12" fill="#0f172a" fillOpacity="0.7" />
-          <text x="12" y="18" fontSize="9.5" fontWeight="700" letterSpacing="0.6" fill="#94a3b8">
-            {lang === "fr" ? "1 · DÉPART" : "1 · START"}
-          </text>
-          {renderProp(visual.prop, 2)}
-          {renderPose(visual.start, 2)}
-
-          {/* Center transition chevron */}
-          <text x="160" y="72" textAnchor="middle" fontSize="16" fontWeight="800" fill="#34d399">
-            →
-          </text>
-
-          {/* Right frame: Action */}
-          <rect x="174" y="4" width="144" height="128" rx="12" fill="#0f172a" fillOpacity="0.7" />
-          <text x="184" y="18" fontSize="9.5" fontWeight="700" letterSpacing="0.6" fill="#34d399">
-            2 · ACTION
-          </text>
-          {renderProp(visual.prop, 174)}
-          {renderPose(visual.end, 174)}
+          {sceneItems.map((item) => item.el)}
         </svg>
+
+        {/* Subtle live cycle progress bar */}
+        <div className="h-1 bg-slate-900 w-full">
+          <div
+            className="h-full bg-gradient-to-r from-orange-500 to-red-500"
+            style={{ width: `${progress * 100}%` }}
+          />
+        </div>
       </div>
 
+      {/* Active muscle pills in orange/red */}
       <div className="flex items-center flex-wrap gap-1.5">
         <span className="text-xs font-semibold text-slate-400">
-          {lang === "fr" ? "Muscles :" : "Active:"}
+          {lang === "fr" ? "Muscles actifs :" : "Active:"}
         </span>
         {muscles.map((m) => (
           <span
             key={m}
-            className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium"
+            className="text-xs px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/40 font-medium"
           >
             {m}
           </span>

@@ -610,7 +610,7 @@ export function Player({
             {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
           </p>
 
-          <div className="relative w-36 h-36 sm:w-40 sm:h-40">
+          <div className="relative w-32 h-32 sm:w-36 sm:h-36">
             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
               <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" strokeWidth="6" />
               <circle
