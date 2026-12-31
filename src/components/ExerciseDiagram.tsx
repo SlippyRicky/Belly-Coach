@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Exercise, Lang } from "../data/exercises";
 import { ANIMATIONS_3D } from "../data/animations3d";
 import {
@@ -275,17 +275,70 @@ function renderMuscleGlow(
   const effort = Math.max(0.25, Math.min(1, skel.effort));
 
   muscles.forEach((zone) => {
+    // Oriented glowing capsules along leg segments instead of round dots
+    if (zone === "quads" || zone === "hamstrings" || zone === "calves") {
+      const segs: [Vec3, Vec3][] =
+        zone === "calves"
+          ? [
+              [skel.lKnee, skel.lAnkle],
+              [skel.rKnee, skel.rAnkle],
+            ]
+          : [
+              [skel.lHip, skel.lKnee],
+              [skel.rHip, skel.rKnee],
+            ];
+      const pulse = 0.85 + effort * 0.35;
+      segs.forEach(([a, b], i) => {
+        const pa = project3D(a, cam, W, H, rot90);
+        const pb = project3D(b, cam, W, H, rot90);
+        // Trim 15% from ends so the highlight sits over the muscle belly, not the joint
+        const x1 = pa.x + (pb.x - pa.x) * 0.16;
+        const y1 = pa.y + (pb.y - pa.y) * 0.16;
+        const x2 = pb.x - (pb.x - pa.x) * 0.16;
+        const y2 = pb.y - (pb.y - pa.y) * 0.16;
+        const z = (pa.z + pb.z) / 2 + 0.25;
+        items.push({
+          z,
+          el: (
+            <g key={`muscle-${zone}-${i}`}>
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#ef4444"
+                strokeOpacity={0.22 + effort * 0.26}
+                strokeWidth={15 * pulse}
+                strokeLinecap="round"
+              />
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="#f97316"
+                strokeOpacity={0.42 + effort * 0.42}
+                strokeWidth={7.5 * pulse}
+                strokeLinecap="round"
+              />
+            </g>
+          ),
+        });
+      });
+      return;
+    }
+
     const anchors = getMuscleAnchor(zone, skel);
     anchors.forEach((pt3, i) => {
       const p = project3D(pt3, cam, W, H, rot90);
       const isBreath = zone === "diaphragm";
       const rBase =
         zone === "abs" || zone === "chest" || zone === "upperBack"
-          ? 14
+          ? 18
           : zone === "lowerAbs" || zone === "lowerBack"
-            ? 12
-            : 10.5;
-      const pulse = isBreath ? 0.8 + skel.breath * 0.45 : 0.85 + effort * 0.35;
+            ? 15
+            : 12.5;
+      const pulse = isBreath ? 0.82 + skel.breath * 0.42 : 0.86 + effort * 0.32;
       const r = rBase * pulse;
 
       items.push({
@@ -295,19 +348,16 @@ function renderMuscleGlow(
             <circle
               cx={p.x}
               cy={p.y}
-              r={r * 1.25}
-              fill={isBreath ? "#f97316" : "#ef4444"}
-              fillOpacity={0.18 + effort * 0.24}
+              r={r}
+              fill={isBreath ? "url(#bc-breath-glow)" : "url(#bc-muscle-glow)"}
+              fillOpacity={0.45 + effort * 0.45}
             />
             <circle
               cx={p.x}
               cy={p.y}
-              r={r * 0.72}
-              fill="#f97316"
-              fillOpacity={0.38 + effort * 0.42}
-              stroke="#ef4444"
-              strokeWidth="1.4"
-              strokeOpacity={0.7 + effort * 0.3}
+              r={r * 0.38}
+              fill={isBreath ? "#fb923c" : "#f97316"}
+              fillOpacity={0.4 + effort * 0.45}
             />
           </g>
         ),
@@ -323,25 +373,37 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const [rotated90, setRotated90] = useState(false);
+  const [speed, setSpeed] = useState<1 | 0.5>(1);
+  const [orbit, setOrbit] = useState({ yaw: 0, pitch: 0 });
+  const [hasDragged, setHasDragged] = useState(false);
+  const dragRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    yaw: number;
+    pitch: number;
+  } | null>(null);
 
-  // Reset rotation preference whenever exercise changes (always default upright)
+  // Reset rotation, orbit, and progress whenever exercise changes (always default upright)
   useEffect(() => {
     setRotated90(false);
+    setOrbit({ yaw: 0, pitch: 0 });
     setProgress(0);
     setPlaying(true);
   }, [exercise.id]);
 
-  // Movie-like rAF animation loop
+  // Movie-like rAF animation loop (supports 1x / 0.5x slow-motion)
   useEffect(() => {
     if (!playing || anim.keyframes.length < 2) return;
     let rafId = 0;
-    let startTs = performance.now() - progress * anim.durationMs;
+    const effectiveDuration = anim.durationMs / speed;
+    let startTs = performance.now() - progress * effectiveDuration;
 
     const tick = (now: number) => {
       if (document.hidden) {
-        startTs = now - progress * anim.durationMs;
+        startTs = now - progress * effectiveDuration;
       } else {
-        const p = ((now - startTs) % anim.durationMs) / anim.durationMs;
+        const p = ((now - startTs) % effectiveDuration) / effectiveDuration;
         setProgress(p);
       }
       rafId = requestAnimationFrame(tick);
@@ -350,7 +412,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, exercise.id, anim.durationMs]);
+  }, [playing, exercise.id, anim.durationMs, speed]);
 
   // Interpolate current 3D pose from keyframes
   const poseParams = useMemo(() => {
@@ -365,29 +427,93 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
 
   const skel = useMemo(() => buildSkeleton(poseParams), [poseParams]);
 
-  // Build effective camera (adjust zoom for taller 320x256 viewport or opt-in 90° rotation)
+  // Build effective camera (applies user 3D orbit + viewport zoom for upright / 90° modes)
   const cam: Camera3D = useMemo(() => {
+    const yaw = anim.camera.yaw + orbit.yaw;
+    const pitch = Math.max(-15, Math.min(65, anim.camera.pitch + orbit.pitch));
     if (rotated90) {
       return {
         ...anim.camera,
+        yaw,
+        pitch,
         zoom: anim.camera.zoom * 1.08,
       };
     }
     if (anim.vertical) {
       return {
         ...anim.camera,
+        yaw,
+        pitch,
         zoom: anim.camera.zoom * 0.8,
       };
     }
-    return anim.camera;
-  }, [anim.camera, anim.vertical, rotated90]);
+    return {
+      ...anim.camera,
+      yaw,
+      pitch,
+    };
+  }, [anim.camera, anim.vertical, orbit.pitch, orbit.yaw, rotated90]);
+
+  const isOrbited = Math.abs(orbit.yaw) > 2 || Math.abs(orbit.pitch) > 2;
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      yaw: orbit.yaw,
+      pitch: orbit.pitch,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!hasDragged && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+      setHasDragged(true);
+    }
+    setOrbit({
+      yaw: d.yaw + dx * 0.75,
+      pitch: Math.max(-15 - anim.camera.pitch, Math.min(65 - anim.camera.pitch, d.pitch + dy * 0.45)),
+    });
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragRef.current?.id === e.pointerId) {
+      dragRef.current = null;
+    }
+  };
 
   const sceneItems = useMemo(() => {
     const items: RenderItem[] = [...buildPropItems(anim.prop, cam, rotated90)];
 
     const proj = (v: Vec3): ProjectedPt => project3D(v, cam, W, H, rotated90);
 
-    // Volumetric torso & pelvis quads
+    // Soft ground contact shadow under the body
+    const shadowPts: ProjectedPt[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      shadowPts.push(
+        proj([skel.pelvis[0] + Math.cos(a) * 0.32, 0.006, skel.pelvis[2] + Math.sin(a) * 0.24])
+      );
+    }
+    const shadowZ = shadowPts.reduce((acc, p) => acc + p.z, 0) / shadowPts.length;
+    items.push({
+      z: shadowZ - 1.2,
+      el: (
+        <polygon
+          key="body-shadow"
+          points={shadowPts.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")}
+          fill="#020617"
+          fillOpacity={0.45}
+        />
+      ),
+    });
+
+    // Volumetric torso & pelvis quads with 3D gradient shading
     const upperTorso = projectQuad(
       [skel.lShoulder, skel.rShoulder, skel.rWaist, skel.lWaist],
       cam,
@@ -405,7 +531,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
         <polygon
           key="torso-upper"
           points={upperTorso.poly}
-          fill="#cbd5e1"
+          fill="url(#bc-torso-upper)"
           stroke="#94a3b8"
           strokeWidth="1.4"
           strokeLinejoin="round"
@@ -418,7 +544,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
         <polygon
           key="torso-lower"
           points={lowerTorso.poly}
-          fill="#94a3b8"
+          fill="url(#bc-torso-lower)"
           stroke="#64748b"
           strokeWidth="1.4"
           strokeLinejoin="round"
@@ -426,7 +552,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
       ),
     });
 
-    // Limb segments with depth-aware shading
+    // Limb segments with outer dark silhouette for crisp 3D depth separation
     const addSegment = (
       key: string,
       a: Vec3,
@@ -447,16 +573,27 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
       items.push({
         z,
         el: (
-          <line
-            key={key}
-            x1={pa.x}
-            y1={pa.y}
-            x2={pb.x}
-            y2={pb.y}
-            stroke={color}
-            strokeWidth={width}
-            strokeLinecap="round"
-          />
+          <g key={key}>
+            <line
+              x1={pa.x}
+              y1={pa.y}
+              x2={pb.x}
+              y2={pb.y}
+              stroke="#0f172a"
+              strokeOpacity={0.55}
+              strokeWidth={width + 2.4}
+              strokeLinecap="round"
+            />
+            <line
+              x1={pa.x}
+              y1={pa.y}
+              x2={pb.x}
+              y2={pb.y}
+              stroke={color}
+              strokeWidth={width}
+              strokeLinecap="round"
+            />
+          </g>
         ),
       });
     };
@@ -505,7 +642,14 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
       z: pHead.z + 0.06,
       el: (
         <g key="head">
-          <circle cx={pHead.x} cy={pHead.y} r={11.5} fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+          <circle
+            cx={pHead.x}
+            cy={pHead.y}
+            r={11.5}
+            fill="url(#bc-head-grad)"
+            stroke="#94a3b8"
+            strokeWidth="1"
+          />
           <circle cx={pFace.x} cy={pFace.y} r={2.2} fill="#0f172a" fillOpacity={0.55} />
         </g>
       ),
@@ -522,46 +666,105 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
   return (
     <div className="flex flex-col gap-2">
       <div className="relative rounded-xl bg-slate-950/80 border border-slate-700/70 overflow-hidden">
-        {/* Top corner controls: 90° rotation pill (for vertical exercises) + Play/Pause */}
+        {/* Top corner controls: 90° rotation + reset orbit on left; slow-mo + Play/Pause on right */}
         <div className="absolute top-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none">
-          {anim.vertical ? (
-            <button
-              onClick={() => setRotated90((r) => !r)}
-              className="pointer-events-auto px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1"
-              title="Toggle 90° wide view"
-            >
-              <span>↻</span>
-              <span>
-                {rotated90
-                  ? lang === "fr"
-                    ? "0° · Droit"
-                    : "0° · Upright"
-                  : lang === "fr"
-                    ? "90° · Tourner"
-                    : "90° · Tilt"}
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            {anim.vertical ? (
+              <button
+                onClick={() => setRotated90((r) => !r)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1"
+                title="Toggle 90° wide view"
+              >
+                <span>↻</span>
+                <span>
+                  {rotated90
+                    ? lang === "fr"
+                      ? "0° · Droit"
+                      : "0° · Upright"
+                    : lang === "fr"
+                      ? "90° · Tourner"
+                      : "90° · Tilt"}
+                </span>
+              </button>
+            ) : (
+              <span className="px-2 py-0.5 rounded-md bg-slate-900/70 text-[10px] font-semibold text-slate-400">
+                3D
               </span>
-            </button>
-          ) : (
-            <span className="px-2 py-0.5 rounded-md bg-slate-900/70 text-[10px] font-semibold text-slate-400">
-              3D
-            </span>
-          )}
+            )}
+            {isOrbited && (
+              <button
+                onClick={() => setOrbit({ yaw: 0, pitch: 0 })}
+                className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-[11px] font-semibold text-slate-200"
+                title={lang === "fr" ? "Réinitialiser la vue" : "Reset camera view"}
+              >
+                ↺
+              </button>
+            )}
+          </div>
 
-          <button
-            onClick={() => setPlaying((p) => !p)}
-            className="pointer-events-auto w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-xs text-slate-200 flex items-center justify-center"
-            aria-label={playing ? "Pause animation" : "Play animation"}
-          >
-            {playing ? "⏸" : "▶"}
-          </button>
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                speed === 0.5
+                  ? "bg-amber-500/20 border-amber-400/60 text-amber-300"
+                  : "bg-slate-800/90 hover:bg-slate-700 border-slate-600/70 text-slate-200"
+              }`}
+              title={lang === "fr" ? "Vitesse d'animation" : "Animation speed"}
+            >
+              {speed === 0.5 ? "0.5×" : "1×"}
+            </button>
+            <button
+              onClick={() => setPlaying((p) => !p)}
+              className="w-8 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-xs text-slate-200 flex items-center justify-center"
+              aria-label={playing ? "Pause animation" : "Play animation"}
+            >
+              {playing ? "⏸" : "▶"}
+            </button>
+          </div>
         </div>
+
+        {!hasDragged && (
+          <div className="absolute bottom-2 right-2 z-10 pointer-events-none px-2 py-0.5 rounded-md bg-slate-900/75 border border-slate-700/60 text-[10px] font-medium text-slate-400">
+            {lang === "fr" ? "↔ Glisser 3D" : "↔ Drag 3D"}
+          </div>
+        )}
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-auto max-h-72 sm:max-h-80 block"
+          className="w-full h-auto max-h-72 sm:max-h-80 block touch-none select-none cursor-grab active:cursor-grabbing"
           role="img"
           aria-label={exercise.name}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
         >
+          <defs>
+            <radialGradient id="bc-head-grad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="70%" stopColor="#e2e8f0" />
+              <stop offset="100%" stopColor="#94a3b8" />
+            </radialGradient>
+            <linearGradient id="bc-torso-upper" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#e2e8f0" />
+              <stop offset="100%" stopColor="#94a3b8" />
+            </linearGradient>
+            <linearGradient id="bc-torso-lower" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#cbd5e1" />
+              <stop offset="100%" stopColor="#64748b" />
+            </linearGradient>
+            <radialGradient id="bc-muscle-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#f97316" stopOpacity="0.95" />
+              <stop offset="55%" stopColor="#ef4444" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="bc-breath-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fb923c" stopOpacity="0.9" />
+              <stop offset="60%" stopColor="#f97316" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+            </radialGradient>
+          </defs>
           {sceneItems.map((item) => item.el)}
         </svg>
       </div>
