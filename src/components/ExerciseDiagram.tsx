@@ -17,7 +17,7 @@ import {
 export const DIAGRAM_IDS = Object.keys(ANIMATIONS_3D);
 
 const W = 320;
-const H = 184;
+const H = 256;
 
 type RenderItem = {
   z: number;
@@ -322,14 +322,14 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
   const anim = ANIMATIONS_3D[exercise.id] ?? ANIMATIONS_3D["pull-in"];
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [rotated90, setRotated90] = useState(Boolean(anim.vertical));
+  const [rotated90, setRotated90] = useState(false);
 
-  // Reset rotation preference whenever exercise changes
+  // Reset rotation preference whenever exercise changes (always default upright)
   useEffect(() => {
-    setRotated90(Boolean(anim.vertical));
+    setRotated90(false);
     setProgress(0);
     setPlaying(true);
-  }, [exercise.id, anim.vertical]);
+  }, [exercise.id]);
 
   // Movie-like rAF animation loop
   useEffect(() => {
@@ -365,16 +365,22 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
 
   const skel = useMemo(() => buildSkeleton(poseParams), [poseParams]);
 
-  // Build effective camera (adjust zoom slightly when rotated 90° so figure fills the wide frame)
+  // Build effective camera (adjust zoom for taller 320x256 viewport or opt-in 90° rotation)
   const cam: Camera3D = useMemo(() => {
     if (rotated90) {
       return {
         ...anim.camera,
-        zoom: anim.camera.zoom * 1.12,
+        zoom: anim.camera.zoom * 1.08,
+      };
+    }
+    if (anim.vertical) {
+      return {
+        ...anim.camera,
+        zoom: anim.camera.zoom * 0.8,
       };
     }
     return anim.camera;
-  }, [anim.camera, rotated90]);
+  }, [anim.camera, anim.vertical, rotated90]);
 
   const sceneItems = useMemo(() => {
     const items: RenderItem[] = [...buildPropItems(anim.prop, cam, rotated90)];
@@ -528,9 +534,11 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
               <span>
                 {rotated90
                   ? lang === "fr"
+                    ? "0° · Droit"
+                    : "0° · Upright"
+                  : lang === "fr"
                     ? "90° · Tourner"
-                    : "90° · Tilt phone"
-                  : "0°"}
+                    : "90° · Tilt"}
               </span>
             </button>
           ) : (
@@ -550,7 +558,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-auto max-h-52 sm:max-h-56 block"
+          className="w-full h-auto max-h-72 sm:max-h-80 block"
           role="img"
           aria-label={exercise.name}
         >

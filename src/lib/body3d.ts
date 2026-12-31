@@ -390,10 +390,11 @@ export function project3D(
   const cy = height * 0.5 + (cam.offsetY ?? 0);
 
   if (rotated90) {
-    // Rotate 2D screen coordinates -90 deg (head points left, feet point right) to fill landscape rectangle
+    // Rotate 2D screen coordinates +90 deg clockwise (head points right, feet point left)
+    // so tilting the phone naturally to landscape (top to the left) shows the figure upright.
     return {
-      x: cx - v[1] * s,
-      y: cy - v[0] * s,
+      x: cx + v[1] * s,
+      y: cy + v[0] * s,
       z: v[2],
     };
   }

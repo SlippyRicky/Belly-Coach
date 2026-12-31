@@ -545,18 +545,36 @@ export function Player({
       </header>
 
       {/* Main floor-readable content */}
-      <main className="flex-1 px-4 py-2 max-w-xl w-full mx-auto flex flex-col gap-3">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold leading-tight">{activeText.name}</h2>
+      <main className="flex-1 px-4 py-1.5 max-w-xl w-full mx-auto flex flex-col gap-2.5">
+        {upcoming && nextText && (
+          <div className="w-full bg-slate-800/95 border border-amber-500/50 rounded-2xl px-3.5 py-2 text-center">
+            <p className="text-amber-300 text-[11px] font-bold tracking-widest">
+              {lang === "fr" ? "ENSUITE" : "UP NEXT"}
+            </p>
+            <p className="text-white font-semibold text-sm mt-0.5">{nextText.name}</p>
+            <ol className="list-decimal list-inside text-slate-300 text-xs leading-snug mt-1 text-left space-y-0.5">
+              {nextText.steps.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ol>
+          </div>
+        )}
 
-          {ex.sets > 1 && (
-            <div className="mt-2 flex flex-col items-center gap-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+        {/* Compact horizontal Title + Timer row */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 min-w-0 text-left">
+            <p className={`text-xs font-extrabold tracking-widest ${phaseColor}`}>
+              {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
+            </p>
+            <h2 className="text-xl font-bold leading-tight mt-0.5">{activeText.name}</h2>
+
+            {ex.sets > 1 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-400">
                 <span>
                   {lang === "fr" ? `Série ${set} sur ${ex.sets}` : `Set ${set} of ${ex.sets}`}
                 </span>
                 {ex.alternateSides && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px]">
                     {set % 2 === 1
                       ? lang === "fr"
                         ? "côté droit"
@@ -566,51 +584,49 @@ export function Player({
                         : "left side"}
                   </span>
                 )}
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {Array.from({ length: ex.sets }).map((_, dotIdx) => {
+                    const sNum = dotIdx + 1;
+                    const doneDot = sNum < set;
+                    const activeDot = sNum === set;
+                    return (
+                      <span
+                        key={dotIdx}
+                        className={`h-1.5 rounded-full transition-all ${
+                          activeDot
+                            ? "w-4 bg-emerald-400"
+                            : doneDot
+                              ? "w-1.5 bg-emerald-600"
+                              : "w-1.5 bg-slate-700"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                {Array.from({ length: ex.sets }).map((_, dotIdx) => {
-                  const sNum = dotIdx + 1;
-                  const doneDot = sNum < set;
-                  const activeDot = sNum === set;
-                  return (
-                    <span
-                      key={dotIdx}
-                      className={`h-2 rounded-full transition-all ${
-                        activeDot
-                          ? "w-5 bg-emerald-400"
-                          : doneDot
-                            ? "w-2 bg-emerald-600"
-                            : "w-2 bg-slate-700"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
+            )}
 
-        {/* Big floor-readable timer ring */}
-        <div className="flex flex-col items-center gap-2 my-1">
-          {upcoming && nextText && (
-            <div className="w-full bg-slate-800/95 border border-amber-500/50 rounded-2xl px-4 py-2.5 text-center">
-              <p className="text-amber-300 text-xs font-bold tracking-widest">
-                {lang === "fr" ? "ENSUITE" : "UP NEXT"}
+            {phase === "work" && ex.mode === "reps" && (
+              <p className="text-slate-300 text-xs font-medium mt-1">
+                {lang === "fr"
+                  ? `Environ ${ex.reps} répétitions lentes`
+                  : `About ${ex.reps} slow reps`}
               </p>
-              <p className="text-white font-semibold text-sm mt-0.5">{nextText.name}</p>
-              <ol className="list-decimal list-inside text-slate-300 text-xs leading-snug mt-1 text-left space-y-0.5">
-                {nextText.steps.map((s, i) => (
-                  <li key={i}>{s}</li>
-                ))}
-              </ol>
-            </div>
-          )}
+            )}
+            {phase === "rest" && ex.alternateSides && (
+              <p className="text-sky-300 text-xs font-medium mt-1">
+                {set % 2 === 1
+                  ? lang === "fr"
+                    ? "Passez sur le côté droit"
+                    : "Switch to right side"
+                  : lang === "fr"
+                    ? "Passez sur le côté gauche"
+                    : "Switch to left side"}
+              </p>
+            )}
+          </div>
 
-          <p className={`text-lg font-extrabold tracking-widest ${phaseColor}`}>
-            {paused ? (lang === "fr" ? "EN PAUSE" : "PAUSED") : phaseLabel}
-          </p>
-
-          <div className="relative w-32 h-32 sm:w-36 sm:h-36">
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
               <circle cx="50" cy="50" r="44" fill="none" stroke="#1e293b" strokeWidth="6" />
               <circle
@@ -628,39 +644,20 @@ export function Player({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-5xl font-extrabold tabular-nums tracking-tight">
+              <span className="text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight">
                 {remaining >= 60 ? fmtClock(remaining) : remaining}
               </span>
               {ex.mode === "hold" && phase === "work" && (
-                <span className="text-[11px] text-slate-400 mt-0.5">
-                  {lang === "fr" ? "secondes" : "seconds"}
+                <span className="text-[10px] text-slate-400">
+                  {lang === "fr" ? "sec" : "sec"}
                 </span>
               )}
             </div>
           </div>
-
-          {phase === "work" && ex.mode === "reps" && (
-            <p className="text-slate-300 text-sm font-medium text-center">
-              {lang === "fr"
-                ? `Environ ${ex.reps} répétitions lentes, à votre rythme`
-                : `About ${ex.reps} slow repetitions, at your own pace`}
-            </p>
-          )}
-          {phase === "rest" && ex.alternateSides && (
-            <p className="text-sky-300 text-sm font-medium text-center">
-              {set % 2 === 1
-                ? lang === "fr"
-                  ? "Passez sur le côté droit"
-                  : "Switch to right side"
-                : lang === "fr"
-                  ? "Passez sur le côté gauche"
-                  : "Switch to left side"}
-            </p>
-          )}
         </div>
 
         {/* Visual diagram & written steps (2-tab panel) + Replay Voice */}
-        <div className="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-3">
+        <div className="bg-slate-800/70 border border-slate-700/60 rounded-2xl p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex rounded-xl bg-slate-900/70 p-1 gap-1">
               <button
