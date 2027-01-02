@@ -93,6 +93,10 @@ export type PoseParams = {
   stackTopLeg?: boolean;
   /** Pin both feet/ankles at fixed Z on floor/mat via 2-bone leg IK. */
   pinFeetAtZ?: number;
+  /** Pivot rigid straight standing body around fixed ankles at Z (no knee bend, for wall push-ups). */
+  pivotAtAnklesZ?: number;
+  /** Pin standing toes/balls at fixed Z (for plantarflexion calf raises). */
+  pinToesAtZ?: number;
   /** Half-width between pinned feet (default 0.145). */
   pinFeetHalfWidth?: number;
   /** Pin hands/wrists to anatomical or prop targets via 2-bone arm IK. */
@@ -141,6 +145,8 @@ export type Skeleton3D = {
   rAnkle: Vec3;
   lToe: Vec3;
   rToe: Vec3;
+  lWristExtend: number;
+  rWristExtend: number;
   breath: number;
   effort: number;
   frames: {
@@ -265,6 +271,8 @@ export function lerpPoseParams(a: PoseParams, b: PoseParams, rawT: number): Pose
     clamshellAnchor: a.clamshellAnchor || b.clamshellAnchor,
     stackTopLeg: a.stackTopLeg || b.stackTopLeg,
     pinFeetAtZ: a.pinFeetAtZ ?? b.pinFeetAtZ,
+    pivotAtAnklesZ: a.pivotAtAnklesZ ?? b.pivotAtAnklesZ,
+    pinToesAtZ: a.pinToesAtZ ?? b.pinToesAtZ,
     pinFeetHalfWidth: a.pinFeetHalfWidth ?? b.pinFeetHalfWidth,
     pinHandsMode: a.pinHandsMode ?? b.pinHandsMode,
     breath: lerp(a.breath ?? 0, b.breath ?? 0, t),
@@ -683,6 +691,8 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     rAnkle: add3(pts.rAnkle, worldOffset),
     lToe: add3(pts.lToe, worldOffset),
     rToe: add3(pts.rToe, worldOffset),
+    lWristExtend: 0,
+    rWristExtend: 0,
     breath: p.breath ?? 0,
     effort: p.effort ?? 0.35,
     frames: {
@@ -726,6 +736,76 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
         lShin: frameFromBone(solved.mid, solved.end, kneePole),
         lFoot: worldPts.frames.rFoot,
       },
+    };
+  }
+
+  // 1b. Pivot rigid straight standing body around fixed ankles at Z (wall push-up)
+  if (p.pivotAtAnklesZ !== undefined && p.base === "stand") {
+    const avgAnkleY = (worldPts.lAnkle[1] + worldPts.rAnkle[1]) * 0.5;
+    const avgAnkleZ = (worldPts.lAnkle[2] + worldPts.rAnkle[2]) * 0.5;
+    const dy = 0.056 - avgAnkleY;
+    const dz = p.pivotAtAnklesZ - avgAnkleZ;
+    const shift: Vec3 = [0, dy, dz];
+    worldPts = {
+      ...worldPts,
+      pelvis: add3(worldPts.pelvis, shift),
+      lHip: add3(worldPts.lHip, shift),
+      rHip: add3(worldPts.rHip, shift),
+      waist: add3(worldPts.waist, shift),
+      lWaist: add3(worldPts.lWaist, shift),
+      rWaist: add3(worldPts.rWaist, shift),
+      chest: add3(worldPts.chest, shift),
+      lShoulder: add3(worldPts.lShoulder, shift),
+      rShoulder: add3(worldPts.rShoulder, shift),
+      neck: add3(worldPts.neck, shift),
+      head: add3(worldPts.head, shift),
+      lElbow: add3(worldPts.lElbow, shift),
+      rElbow: add3(worldPts.rElbow, shift),
+      lWrist: add3(worldPts.lWrist, shift),
+      rWrist: add3(worldPts.rWrist, shift),
+      lHand: add3(worldPts.lHand, shift),
+      rHand: add3(worldPts.rHand, shift),
+      lKnee: add3(worldPts.lKnee, shift),
+      rKnee: add3(worldPts.rKnee, shift),
+      lAnkle: add3(worldPts.lAnkle, shift),
+      rAnkle: add3(worldPts.rAnkle, shift),
+      lToe: add3(worldPts.lToe, shift),
+      rToe: add3(worldPts.rToe, shift),
+    };
+  }
+
+  // 1c. Pin standing balls/toes at fixed Z (for plantarflexion calf raises)
+  if (p.pinToesAtZ !== undefined && p.base === "stand") {
+    const avgToeZ = (worldPts.lToe[2] + worldPts.rToe[2]) * 0.5;
+    const minToeY = Math.min(worldPts.lToe[1], worldPts.rToe[1]);
+    const dy = 0.033 - minToeY;
+    const dz = p.pinToesAtZ - avgToeZ;
+    const shift: Vec3 = [0, dy, dz];
+    worldPts = {
+      ...worldPts,
+      pelvis: add3(worldPts.pelvis, shift),
+      lHip: add3(worldPts.lHip, shift),
+      rHip: add3(worldPts.rHip, shift),
+      waist: add3(worldPts.waist, shift),
+      lWaist: add3(worldPts.lWaist, shift),
+      rWaist: add3(worldPts.rWaist, shift),
+      chest: add3(worldPts.chest, shift),
+      lShoulder: add3(worldPts.lShoulder, shift),
+      rShoulder: add3(worldPts.rShoulder, shift),
+      neck: add3(worldPts.neck, shift),
+      head: add3(worldPts.head, shift),
+      lElbow: add3(worldPts.lElbow, shift),
+      rElbow: add3(worldPts.rElbow, shift),
+      lWrist: add3(worldPts.lWrist, shift),
+      rWrist: add3(worldPts.rWrist, shift),
+      lHand: add3(worldPts.lHand, shift),
+      rHand: add3(worldPts.rHand, shift),
+      lKnee: add3(worldPts.lKnee, shift),
+      rKnee: add3(worldPts.rKnee, shift),
+      lAnkle: add3(worldPts.lAnkle, shift),
+      rAnkle: add3(worldPts.rAnkle, shift),
+      lToe: add3(worldPts.lToe, shift),
+      rToe: add3(worldPts.rToe, shift),
     };
   }
 
@@ -784,8 +864,8 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
   };
 
   if (p.pinHandsMode === "wall") {
-    const lArmSol = solveArmToWrist(worldPts.lShoulder, [0.22, 1.33, 0.565], [0.55, -0.5, -0.45], [0, 1, 0]);
-    const rArmSol = solveArmToWrist(worldPts.rShoulder, [-0.22, 1.33, 0.565], [-0.55, -0.5, -0.45], [0, 1, 0]);
+    const lArmSol = solveArmToWrist(worldPts.lShoulder, [0.22, 1.31, 0.56], [0.55, -0.5, -0.45], [0, 1, 0]);
+    const rArmSol = solveArmToWrist(worldPts.rShoulder, [-0.22, 1.31, 0.56], [-0.55, -0.5, -0.45], [0, 1, 0]);
     worldPts = {
       ...worldPts,
       lElbow: lArmSol.elbow,
@@ -794,6 +874,8 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
       rWrist: rArmSol.wrist,
       lHand: lArmSol.hand,
       rHand: rArmSol.hand,
+      lWristExtend: -72,
+      rWristExtend: -72,
       frames: {
         ...worldPts.frames,
         lUpperArm: lArmSol.upperFrame,
@@ -804,8 +886,8 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     };
   } else if (p.pinHandsMode === "chairRail") {
     // Chair backrest top rail is at y = 0.955, z = 0.235 when chair is at z = 0.48
-    const lArmSol = solveArmToWrist(worldPts.lShoulder, [0.16, 0.99, 0.19], [0.45, -0.6, -0.4], [0, 0.6, 0.8]);
-    const rArmSol = solveArmToWrist(worldPts.rShoulder, [-0.16, 0.99, 0.19], [-0.45, -0.6, -0.4], [0, 0.6, 0.8]);
+    const lArmSol = solveArmToWrist(worldPts.lShoulder, [0.16, 0.975, 0.175], [0.45, -0.6, -0.4], [0, 0.6, 0.8]);
+    const rArmSol = solveArmToWrist(worldPts.rShoulder, [-0.16, 0.975, 0.175], [-0.45, -0.6, -0.4], [0, 0.6, 0.8]);
     worldPts = {
       ...worldPts,
       lElbow: lArmSol.elbow,
@@ -814,6 +896,8 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
       rWrist: rArmSol.wrist,
       lHand: lArmSol.hand,
       rHand: rArmSol.hand,
+      lWristExtend: -28,
+      rWristExtend: -28,
       frames: {
         ...worldPts.frames,
         lUpperArm: lArmSol.upperFrame,
@@ -827,12 +911,13 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     const bellySurface = add3(
       worldPts.waist,
       add3(
-        scale3(wf.forward, 0.12 + worldPts.breath * 0.024),
+        scale3(wf.forward, 0.122 + worldPts.breath * 0.024),
         scale3(wf.up, -0.045)
       )
     );
-    const rWristTarget = add3(bellySurface, scale3(wf.left, -0.03));
-    const lWristTarget = add3(add3(bellySurface, scale3(wf.forward, 0.022)), scale3(wf.left, 0.03));
+    // Offset wrists laterally ±0.085 so the 10.5cm palms meet & stack squarely at x ≈ 0
+    const rWristTarget = add3(bellySurface, scale3(wf.left, -0.085));
+    const lWristTarget = add3(add3(bellySurface, scale3(wf.forward, 0.022)), scale3(wf.left, 0.085));
     const lArmSol = solveArmToWrist(worldPts.lShoulder, lWristTarget, add3(wf.left, scale3(wf.forward, 0.25)), wf.forward);
     const rArmSol = solveArmToWrist(worldPts.rShoulder, rWristTarget, add3(scale3(wf.left, -1), scale3(wf.forward, 0.25)), wf.forward);
     worldPts = {
@@ -853,10 +938,10 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     };
   } else if (p.pinHandsMode === "crossedChest") {
     const cf = worldPts.frames.chest;
-    const chestFront = add3(worldPts.chest, scale3(cf.forward, 0.132));
-    // Left hand crosses to right chest; right hand crosses to left chest
-    const lWristTarget = add3(chestFront, add3(scale3(cf.left, -0.055), scale3(cf.up, 0.015)));
-    const rWristTarget = add3(chestFront, add3(scale3(cf.left, 0.055), scale3(cf.up, -0.015)));
+    const chestFront = add3(worldPts.chest, scale3(cf.forward, 0.146));
+    // Left wrist on left-center chest, palm crossing flat toward right chest (no chest clipping)
+    const lWristTarget = add3(chestFront, add3(scale3(cf.left, 0.03), scale3(cf.up, 0.015)));
+    const rWristTarget = add3(chestFront, add3(scale3(cf.left, -0.03), scale3(cf.up, -0.015)));
     const lArmSol = solveArmToWrist(worldPts.lShoulder, lWristTarget, add3(cf.left, scale3(cf.up, -0.6)), cf.forward);
     const rArmSol = solveArmToWrist(worldPts.rShoulder, rWristTarget, add3(scale3(cf.left, -1), scale3(cf.up, -0.6)), cf.forward);
     worldPts = {
@@ -877,11 +962,12 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     };
   } else if (p.pinHandsMode === "rightHandBelly") {
     const wf = worldPts.frames.waist;
+    // Offset wrist -0.095 laterally so the right palm sits squarely centered on the navel (x ≈ 0)
     const rWristTarget = add3(
       worldPts.waist,
       add3(
-        scale3(wf.forward, 0.12 + worldPts.breath * 0.025),
-        scale3(wf.left, -0.04)
+        scale3(wf.forward, 0.124 + worldPts.breath * 0.025),
+        scale3(wf.left, -0.095)
       )
     );
     const rArmSol = solveArmToWrist(worldPts.rShoulder, rWristTarget, [-0.8, 0.15, 0.2], wf.forward);
@@ -898,7 +984,7 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
     };
   } else if (p.pinHandsMode === "topThigh") {
     const thighMid = midpoint3D(worldPts.lHip, worldPts.lKnee);
-    const lWristTarget: Vec3 = [thighMid[0], thighMid[1] + 0.095, thighMid[2] - 0.02];
+    const lWristTarget: Vec3 = [thighMid[0], thighMid[1] + 0.055, thighMid[2]];
     const lArmSol = solveArmToWrist(worldPts.lShoulder, lWristTarget, [0.1, 0.8, -0.5], [0, 1, 0.3]);
     worldPts = {
       ...worldPts,
@@ -912,23 +998,35 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
       },
     };
   } else if (p.pinHandsMode === "quadrupedMat") {
-    // Lock wrists and knees/feet cleanly on the mat while spine flexes/extends
+    // Anchor pelvis so lHip/rHip sit exact THIGH (0.42m) above grounded knees (0.068m)
+    const hipShiftY = 0.068 + THIGH - worldPts.lHip[1];
+    const hipShiftZ = -0.14 - worldPts.lHip[2];
+    const hipShift: Vec3 = [0, hipShiftY, hipShiftZ];
+    const adjPelvis = add3(worldPts.pelvis, hipShift);
+    const adjLHip = add3(worldPts.lHip, hipShift);
+    const adjRHip = add3(worldPts.rHip, hipShift);
+
     const lArmSol = solveArmToWrist(worldPts.lShoulder, [0.20, 0.048, 0.36], [0.25, 0.15, -0.9], [0, 0, 1]);
     const rArmSol = solveArmToWrist(worldPts.rShoulder, [-0.20, 0.048, 0.36], [-0.25, 0.15, -0.9], [0, 0, 1]);
-    const lKneeTarget: Vec3 = [0.135, 0.068, -0.14];
-    const rKneeTarget: Vec3 = [-0.135, 0.068, -0.14];
-    const lAnkleTarget: Vec3 = [0.135, 0.056, -0.55];
-    const rAnkleTarget: Vec3 = [-0.135, 0.056, -0.55];
+    const lKneeTarget: Vec3 = [adjLHip[0] + 0.01, 0.068, -0.14];
+    const rKneeTarget: Vec3 = [adjRHip[0] - 0.01, 0.068, -0.14];
+    const lAnkleTarget: Vec3 = [adjLHip[0] + 0.01, 0.056, -0.55];
+    const rAnkleTarget: Vec3 = [adjRHip[0] - 0.01, 0.056, -0.55];
     const lFootOffset: Vec3 = [0, -0.025, -FOOT * 0.9];
 
     worldPts = {
       ...worldPts,
+      pelvis: adjPelvis,
+      lHip: adjLHip,
+      rHip: adjRHip,
       lElbow: lArmSol.elbow,
       rElbow: rArmSol.elbow,
       lWrist: lArmSol.wrist,
       rWrist: rArmSol.wrist,
       lHand: lArmSol.hand,
       rHand: rArmSol.hand,
+      lWristExtend: -75,
+      rWristExtend: -75,
       lKnee: lKneeTarget,
       rKnee: rKneeTarget,
       lAnkle: lAnkleTarget,
@@ -937,12 +1035,15 @@ export function buildSkeleton(p: PoseParams): Skeleton3D {
       rToe: add3(rAnkleTarget, lFootOffset),
       frames: {
         ...worldPts.frames,
+        chest: spineArch
+          ? makeFrame((v) => baseTransform(rotX(orientTorso(v, 1), spineArch * 10)))
+          : worldPts.frames.chest,
         lUpperArm: lArmSol.upperFrame,
         rUpperArm: rArmSol.upperFrame,
         lForearm: lArmSol.foreFrame,
         rForearm: rArmSol.foreFrame,
-        lThigh: frameFromBone(worldPts.lHip, lKneeTarget, [0, 0, 1]),
-        rThigh: frameFromBone(worldPts.rHip, rKneeTarget, [0, 0, 1]),
+        lThigh: frameFromBone(adjLHip, lKneeTarget, [0, 0, 1]),
+        rThigh: frameFromBone(adjRHip, rKneeTarget, [0, 0, 1]),
         lShin: frameFromBone(lKneeTarget, lAnkleTarget, [0, 1, 0]),
         rShin: frameFromBone(rKneeTarget, rAnkleTarget, [0, 1, 0]),
       },

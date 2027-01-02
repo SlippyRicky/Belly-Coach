@@ -527,6 +527,8 @@ export class MannequinStage {
   private rUpperArmGroup = new Group();
   private lForearmGroup = new Group();
   private rForearmGroup = new Group();
+  private lHandGroup = new Group();
+  private rHandGroup = new Group();
   private lThighGroup = new Group();
   private rThighGroup = new Group();
   private lShinGroup = new Group();
@@ -1261,33 +1263,37 @@ export class MannequinStage {
       { y: 0.005, rx: 0.040, rzF: 0.042, rzB: 0.040 },  // Elbow union
     ], 20);
 
-    const buildForearmAndHand = (group: Group, side: 1 | -1) => {
+    const buildForearmAndHand = (group: Group, handGroup: Group, side: 1 | -1) => {
       addShadowMesh(group, forearmGeo, bodyMat);
       const wristCap = new Mesh(new SphereGeometry(0.028, 12, 10), jointMat);
       wristCap.position.set(0, -0.255, 0);
       group.add(wristCap);
 
-      // Sculpted palm + finger paddle + thumb
+      // Pivoted hand group at wrist (0, -0.255, 0) for flat-palm wall/mat wrist extension
+      handGroup.position.set(0, -0.255, 0);
+      group.add(handGroup);
+
+      // Sculpted palm + finger paddle + thumb (relative to wrist pivot)
       const palm = new Mesh(new BoxGeometry(0.034, 0.088, 0.064), bodyMat);
-      palm.position.set(0, -0.305, 0.008);
+      palm.position.set(0, -0.050, 0.008);
       palm.scale.set(0.85, 1, 0.92);
       palm.castShadow = true;
-      group.add(palm);
+      handGroup.add(palm);
 
       const fingers = new Mesh(new SphereGeometry(0.032, 12, 10), bodyMat);
       fingers.scale.set(0.52, 1.45, 0.82);
-      fingers.position.set(0, -0.352, 0.014);
+      fingers.position.set(0, -0.097, 0.014);
       fingers.castShadow = true;
-      group.add(fingers);
+      handGroup.add(fingers);
 
       const thumb = new Mesh(new SphereGeometry(0.015, 10, 8), bodyMat);
       thumb.scale.set(0.75, 1.65, 0.8);
-      thumb.position.set(-side * 0.008, -0.298, 0.042);
+      thumb.position.set(-side * 0.008, -0.043, 0.042);
       thumb.rotation.x = 0.45;
-      group.add(thumb);
+      handGroup.add(thumb);
     };
-    buildForearmAndHand(this.lForearmGroup, 1);
-    buildForearmAndHand(this.rForearmGroup, -1);
+    buildForearmAndHand(this.lForearmGroup, this.lHandGroup, 1);
+    buildForearmAndHand(this.rForearmGroup, this.rHandGroup, -1);
 
     // ==================== 6. LEGS (THIGHS, KNEES, CALVES, FEET) ====================
     const thighGeo = createSculptedLoft([
@@ -1551,6 +1557,8 @@ export class MannequinStage {
     setGroupTransform(this.rUpperArmGroup, skel.rShoulder, skel.frames.rUpperArm);
     setGroupTransform(this.lForearmGroup, skel.lElbow, skel.frames.lForearm);
     setGroupTransform(this.rForearmGroup, skel.rElbow, skel.frames.rForearm);
+    this.lHandGroup.rotation.x = skel.lWristExtend * DEG;
+    this.rHandGroup.rotation.x = skel.rWristExtend * DEG;
 
     setGroupTransform(this.lThighGroup, skel.lHip, skel.frames.lThigh);
     setGroupTransform(this.rThighGroup, skel.rHip, skel.frames.rThigh);
@@ -1562,7 +1570,7 @@ export class MannequinStage {
     // Organic belly expansion & deep deflation (-0.45..1.0) for diaphragmatic & pull-in breathing
     const breathExpand = 1 + skel.breath * 0.22;
     this.bellyMesh.scale.set(1 + skel.breath * 0.05, 1, breathExpand);
-    this.bellyMesh.position.z += skel.breath < 0 ? skel.breath * 0.028 : skel.breath * 0.012;
+    this.bellyMesh.position.z = skel.breath < 0 ? skel.breath * 0.028 : skel.breath * 0.012;
 
     // Neck cylinder connecting chest top to head base
     const neckMid = midpoint3D(skel.chest, skel.head);
