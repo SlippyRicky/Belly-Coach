@@ -51,8 +51,8 @@ export const EXERCISES: Record<string, Exercise> = {
     steps: [
       "Sit tall near the front edge of a sturdy chair (or stand with knees softly unlocked), feet flat and shoulder-width apart.",
       "Rest both palms lightly below your belly button (the Dan Tian).",
-      "Breathe in slowly through the nose for 4–5 seconds, letting the lower belly gently expand under your hands.",
-      "Breathe out smoothly for 7–8 seconds, softly drawing the navel inward and relaxing your shoulders.",
+      "Breathe in slowly through the nose for 4 to 5 seconds, letting the lower belly gently expand under your hands.",
+      "Breathe out smoothly for 7 to 8 seconds, softly drawing the navel inward and relaxing your shoulders.",
     ],
     tip: "A calm opening ritual: lowering stress hormones helps reduce deep visceral belly fat.",
   },
@@ -68,7 +68,7 @@ export const EXERCISES: Record<string, Exercise> = {
       fr: ["Abdos profonds", "Bas du ventre", "Fléchisseurs de hanche"],
     },
     steps: [
-      "Lie on your back. Lift both legs: knees directly above hips, lower legs parallel to the floor (two L shapes).",
+      "Lie on your back. Lift both legs: knees directly above hips, lower legs parallel to the floor at right angles.",
       "Point your arms straight up at the ceiling.",
       "Press your lower back gently down toward the floor, no gap under it.",
       "Slowly lower your right heel toward the floor while lowering your left arm backward over your head. Stop before your back lifts.",
@@ -571,7 +571,7 @@ export const EXERCISES: Record<string, Exercise> = {
       "Slowly turn your waist to the right while the hands switch height smoothly, then turn smoothly to the left.",
       "Move from your waist, keeping your hips steady and breathing evenly.",
     ],
-    tip: "In Tai Chi, the waist turns the arms — continuous gentle torque around your midsection.",
+    tip: "In Tai Chi, the waist turns the arms, creating continuous gentle torque around your midsection.",
   },
   "part-wild-horse": {
     id: "part-wild-horse",
@@ -629,11 +629,11 @@ export const EXERCISES: Record<string, Exercise> = {
       "Breathe out, draw your belly button inward, and gently round your upper back forward while gliding your hands toward your knees.",
       "Breathe in as you stack your spine back up one vertebra at a time.",
     ],
-    tip: "Smooth, controlled spinal articulation — never yank or crunch your neck.",
+    tip: "Smooth, controlled spinal articulation. Never yank or crunch your neck.",
   },
   "dragon-twist": {
     id: "dragon-twist",
-    name: "Seated dragon twist & knee lift",
+    name: "Seated dragon twist and knee lift",
     mode: "reps",
     sets: 2,
     reps: 12,
@@ -685,7 +685,7 @@ export const EXERCISES: Record<string, Exercise> = {
       "Breathe in and rock your weight gently onto your back leg while drawing your hands back toward your ribs.",
       "Switch your front foot halfway through the set.",
     ],
-    tip: "Keep your torso upright like a ship gliding on calm water — don't lean forward from the waist.",
+    tip: "Keep your torso upright like a ship gliding on calm water. Do not lean forward from the waist.",
   },
   stretch: {
     id: "stretch",
@@ -961,7 +961,7 @@ export const FR: Record<string, { name: string; tip: string; steps: string[] }> 
     ],
   },
   "cat-cow": {
-    name: "Dos rond / dos creux (Chat-vache)",
+    name: "Dos rond et dos creux (Chat-vache)",
     tip: "Un souffle, un mouvement : le meilleur réveil pour assouplir la colonne.",
     steps: [
       "À quatre pattes, mains sous les épaules, genoux sous les hanches.",
@@ -1011,7 +1011,7 @@ export const FR: Record<string, { name: string; tip: string; steps: string[] }> 
   },
   "tai-chi-willow": {
     name: "Le saule au vent assis (Tai-chi sur chaise)",
-    tip: "Une mobilisation vertébrale fluide et contrôlée — ne tirez jamais sur la nuque.",
+    tip: "Une mobilisation vertébrale fluide et contrôlée, ne tirez jamais sur la nuque.",
     steps: [
       "Assis bien droit au bord d'une chaise stable, pieds à plat, mains posées sur les cuisses.",
       "Inspirez en allongeant la colonne vers le plafond.",
@@ -1029,7 +1029,7 @@ export const FR: Record<string, { name: string; tip: string; steps: string[] }> 
     ],
   },
   "horse-stance-breath": {
-    name: "Posture du cavalier (Ma Bu — Tai-chi)",
+    name: "Posture du cavalier (Ma Bu, Tai-chi)",
     tip: "Les grands muscles des cuisses dépensent beaucoup d'énergie pendant que le buste droit gaine le ventre.",
     steps: [
       "Debout, pieds largement écartés, pointes légèrement vers l'extérieur, dos bien vertical.",

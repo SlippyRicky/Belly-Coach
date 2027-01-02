@@ -26,6 +26,55 @@ import { ExerciseDiagram } from "./ExerciseDiagram";
 
 export type Phase = "brief" | "work" | "rest" | "done";
 
+/** Strip trailing parenthetical tags from exercise names for faster, cleaner speech. */
+function toSpokenName(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
+function cleanSpokenStep(step: string): string {
+  return step.replace(/\s*\(([^)]*)\)/g, ", $1").replace(/\s+,/g, ",").trim();
+}
+
+/**
+ * Fit the exercise name + as many actionable setup steps as cleanly finish inside `budgetSec`
+ * so speech never collides with the GO beep or the next phase, without changing timer durations.
+ */
+function fitBriefSpeech(
+  name: string,
+  steps: string[],
+  budgetSec: number
+): { lines: string[]; rate: number } {
+  const spokenName = `${toSpokenName(name)}.`;
+  const cleanSteps = steps.map(cleanSpokenStep).filter(Boolean);
+  if (cleanSteps.length === 0) return { lines: [spokenName], rate: 1.0 };
+
+  const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+  // Reserve ~1.2s margin before the phase ends; base TTS speed ~2.55 words/sec at rate 1.0
+  const usableSec = Math.max(6, budgetSec - 1.2);
+  const maxWordsAt100 = Math.floor(usableSec * 2.55);
+  const maxWordsAt112 = Math.floor(usableSec * 2.55 * 1.12);
+
+  const lines: string[] = [spokenName, cleanSteps[0]];
+  let words = wordCount(spokenName) + wordCount(cleanSteps[0]);
+
+  for (let i = 1; i < cleanSteps.length; i++) {
+    const w = wordCount(cleanSteps[i]);
+    if (words + w <= maxWordsAt112) {
+      lines.push(cleanSteps[i]);
+      words += w;
+    } else {
+      break;
+    }
+  }
+
+  const rate =
+    words <= maxWordsAt100
+      ? 1.0
+      : Math.min(1.12, Math.max(1.0, +(words / (usableSec * 2.55)).toFixed(2)));
+
+  return { lines, rate };
+}
+
 type PlayerProps = {
   exercises: Exercise[];
   dayLabel: string;
@@ -96,22 +145,13 @@ export function Player({
   const sideWarnedRef = useRef("");
   const upcomingSpokenRef = useRef("");
   const spokenKeyRef = useRef("");
-  const voiceTimerRef = useRef<number | null>(null);
   const completedCalledRef = useRef(false);
 
   const remaining = Math.max(0, Math.ceil(remainingMs / 1000));
   const totalSec = getPhaseSeconds(idx, phase, ex);
   const totalMs = totalSec * 1000;
 
-  const clearVoiceTimer = () => {
-    if (voiceTimerRef.current !== null) {
-      window.clearTimeout(voiceTimerRef.current);
-      voiceTimerRef.current = null;
-    }
-  };
-
   const advanceAutomatic = () => {
-    clearVoiceTimer();
     if (phase === "brief") {
       setPhase("work");
     } else if (phase === "work") {
@@ -216,6 +256,7 @@ export function Player({
           lang === "fr"
             ? "Mi-parcours. Changez de côté maintenant."
             : "Half way. Switch sides now.";
+        stopSpeaking();
         speak(msg, { rate: 1.0, pitch: 1.0, lang });
       }
     }
@@ -231,29 +272,25 @@ export function Player({
     upcomingSpokenRef.current = stamp;
     const nextText = getLangText(nextEx, lang);
     const prefix = lang === "fr" ? "Ensuite" : "Up next";
-    speak(`${prefix}: ${nextText.name}.`, { rate: 1.0, pitch: 1.0, lang });
+    stopSpeaking();
+    speak(`${prefix}, ${toSpokenName(nextText.name)}.`, { rate: 1.0, pitch: 1.0, lang });
   }, [upcoming, nextEx, idx, lang]);
 
-  // Spoken guidance during the "brief" setup countdown.
+  // Spoken guidance during the "brief" setup countdown (budget-fitted so it finishes before GO).
   const activeText = getLangText(ex, lang);
   useEffect(() => {
     const key = `${idx}-${lang}`;
     if (phase !== "brief" || !soundRef.current || spokenKeyRef.current === key) return;
     spokenKeyRef.current = key;
     stopSpeaking();
-    clearVoiceTimer();
-    speak([activeText.name + ".", activeText.tip], { rate: 0.98, pitch: 1.0, lang });
-    voiceTimerRef.current = window.setTimeout(() => {
-      if (!soundRef.current) return;
-      speak(activeText.steps, { rate: 0.94, pitch: 1.0, volume: 0.92, lang });
-    }, 5000);
+    const { lines, rate } = fitBriefSpeech(activeText.name, activeText.steps, briefSeconds(idx));
+    speak(lines, { rate, pitch: 1.0, lang });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, phase, lang]);
 
-  // Stop speaking and clear queued timers on unmount.
+  // Stop speaking on unmount.
   useEffect(() => {
     return () => {
-      clearVoiceTimer();
       stopSpeaking();
     };
   }, []);
@@ -356,7 +393,6 @@ export function Player({
       const left = Math.max(0, endTimeRef.current - Date.now());
       remainingMsRef.current = left;
       setRemainingMs(left);
-      clearVoiceTimer();
       stopSpeaking();
       setPaused(true);
     } else {
@@ -370,7 +406,6 @@ export function Player({
     setSound(next);
     setSoundEnabled(next);
     if (!next) {
-      clearVoiceTimer();
       stopSpeaking();
     } else {
       unlockAudioAndSpeech();
@@ -393,24 +428,21 @@ export function Player({
         /* ignore */
       }
     }
-    clearVoiceTimer();
     stopSpeaking();
     speak(
-      [activeText.name + ".", activeText.tip, ...activeText.steps],
+      [toSpokenName(activeText.name) + ".", activeText.tip, ...activeText.steps],
       { rate: 0.95, pitch: 1.0, lang },
       180
     );
   };
 
   const handleExit = () => {
-    clearVoiceTimer();
     stopSpeaking();
     onExit();
   };
 
   const handleSkipExercise = () => {
     unlockAudioAndSpeech();
-    clearVoiceTimer();
     stopSpeaking();
     setPaused(false);
     if (isLast) {
@@ -425,7 +457,6 @@ export function Player({
 
   const handleSkipTimer = () => {
     unlockAudioAndSpeech();
-    clearVoiceTimer();
     setPaused(false);
     advanceAutomatic();
   };
