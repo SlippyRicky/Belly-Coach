@@ -50,7 +50,10 @@ export function mapLabelToMuscleZones(
     addIfAvailable("chest");
   }
   if (s.includes("shoulder") || s.includes("epaule") || s.includes("arms") || s.includes("bras")) {
-    addIfAvailable("shoulders");
+    addIfAvailable("shoulders", "biceps");
+  }
+  if (s.includes("bicep")) {
+    addIfAvailable("biceps");
   }
   if (s.includes("upper back") || s.includes("haut du dos")) {
     addIfAvailable("upperBack");

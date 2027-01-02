@@ -238,7 +238,7 @@ export const EXERCISES: Record<string, Exercise> = {
     },
     steps: [
       "Stand with your back flat against a wall, feet a small step forward.",
-      "Place the backs of your arms against the wall with elbows bent at 90 degrees (arms in a W/U shape).",
+      "Place the backs of your arms against the wall with elbows bent at 90 degrees (like American football goalposts).",
       "Slowly slide your arms up the wall as far as they go without leaving it, then back down.",
     ],
     tip: "Posture gold: it opens the chest and puts the shoulders back where they belong.",

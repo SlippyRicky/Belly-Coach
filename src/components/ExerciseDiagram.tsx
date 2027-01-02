@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Exercise, Lang } from "../data/exercises";
 import { ANIMATIONS_3D } from "../data/animations3d";
-import { type MuscleZone, buildSkeleton, lerpPoseParams } from "../lib/body3d";
+import { type MuscleZone, buildSkeleton, sampleKeyframes } from "../lib/body3d";
 import { MannequinStage } from "../lib/mannequinScene";
 import { mapLabelToMuscleZones } from "../lib/muscleMapping";
 
@@ -120,17 +120,7 @@ export function ExerciseDiagram({ exercise, lang }: { exercise: Exercise; lang: 
         s.progress = (s.progress + dt / effectiveDuration) % 1;
       }
 
-      const frames = s.anim.keyframes;
-      const pose =
-        frames.length === 1
-          ? frames[0]
-          : (() => {
-              const segCount = frames.length - 1;
-              const scaled = s.progress * segCount;
-              const idx = Math.min(segCount - 1, Math.floor(scaled));
-              const localT = scaled - idx;
-              return lerpPoseParams(frames[idx], frames[idx + 1], localT);
-            })();
+      const pose = sampleKeyframes(s.anim.keyframes, s.progress, s.anim.keyframeTimes);
 
       const skel = buildSkeleton(pose);
 

@@ -41,8 +41,8 @@ import {
   type Skeleton3D,
   type Vec3,
   buildSkeleton,
-  lerpPoseParams,
   midpoint3D,
+  sampleKeyframes,
 } from "./body3d";
 
 const DEG = Math.PI / 180;
@@ -855,6 +855,7 @@ export class MannequinStage {
       "hamstrings",
       "calves",
       "shoulders",
+      "biceps",
       "upperBack",
       "chest",
       "lowerBack",
@@ -1197,6 +1198,7 @@ export class MannequinStage {
 
     // ==================== 5. ARMS (DELTOIDS, UPPER ARMS, FOREARMS, HANDS) ====================
     const shoulderMat = this.createMuscleMaterial("shoulders");
+    const bicepsMat = this.createMuscleMaterial("biceps");
     const upperArmGeo = createSculptedLoft([
       { y: -0.295, rx: 0.039, rzF: 0.041, rzB: 0.040 }, // Elbow
       { y: -0.220, rx: 0.045, rzF: 0.050, rzB: 0.048 }, // Lower biceps/triceps
@@ -1230,6 +1232,24 @@ export class MannequinStage {
       );
       group.add(deltoid);
       this.registerMuscle("shoulders", deltoid, shoulderMat);
+
+      // Muscle: Sculpted Anterior Biceps Brachii belly
+      const biceps = new Mesh(
+        createMusclePatch({
+          height: 0.165,
+          rx: 0.052,
+          rz: 0.058,
+          angleStart: Math.PI * 0.18,
+          angleEnd: Math.PI * 0.82,
+          bulge: 0.011,
+          taperTop: 0.62,
+          taperBottom: 0.52,
+          yOffset: -0.145,
+        }),
+        bicepsMat
+      );
+      group.add(biceps);
+      this.registerMuscle("biceps", biceps, bicepsMat);
     };
     buildUpperArm(this.lUpperArmGroup, 1);
     buildUpperArm(this.rUpperArmGroup, -1);
@@ -1451,12 +1471,7 @@ export class MannequinStage {
     const samples = Math.max(frames.length, 9);
     for (let i = 0; i < samples; i++) {
       const p = frames.length === 1 ? 0 : i / (samples - 1);
-      const segCount = Math.max(1, frames.length - 1);
-      const scaled = p * segCount;
-      const idx = Math.min(segCount - 1, Math.floor(scaled));
-      const localT = scaled - idx;
-      const pose =
-        frames.length === 1 ? frames[0] : lerpPoseParams(frames[idx], frames[idx + 1], localT);
+      const pose = sampleKeyframes(frames, p, anim.keyframeTimes);
       const sk = buildSkeleton(pose);
 
       expand(sk.pelvis, 0.15);
@@ -1544,9 +1559,10 @@ export class MannequinStage {
     setGroupTransform(this.lFootGroup, skel.lAnkle, skel.frames.lFoot);
     setGroupTransform(this.rFootGroup, skel.rAnkle, skel.frames.rFoot);
 
-    // Subtle organic belly expansion for diaphragmatic breathing exercises
-    const breathExpand = 1 + skel.breath * 0.16;
-    this.bellyMesh.scale.set(1 + skel.breath * 0.04, 1, breathExpand);
+    // Organic belly expansion & deep deflation (-0.45..1.0) for diaphragmatic & pull-in breathing
+    const breathExpand = 1 + skel.breath * 0.22;
+    this.bellyMesh.scale.set(1 + skel.breath * 0.05, 1, breathExpand);
+    this.bellyMesh.position.z += skel.breath < 0 ? skel.breath * 0.028 : skel.breath * 0.012;
 
     // Neck cylinder connecting chest top to head base
     const neckMid = midpoint3D(skel.chest, skel.head);
@@ -1564,7 +1580,8 @@ export class MannequinStage {
   private updateMuscles(
     activeZones: MuscleZone[],
     spotlightZones: MuscleZone[] | null,
-    skel: Skeleton3D
+    skel: Skeleton3D,
+    muscleColors?: Partial<Record<MuscleZone, "red" | "yellow" | "orange">>
   ): void {
     const effort = Math.max(0.22, Math.min(1, skel.effort));
     const hasSpotlight = Boolean(spotlightZones && spotlightZones.length > 0);
@@ -1581,7 +1598,7 @@ export class MannequinStage {
       if (!isActive) continue;
 
       const isBreath = zone === "diaphragm";
-      const energy = isBreath ? 0.35 + skel.breath * 0.65 : effort;
+      const energy = isBreath ? 0.35 + Math.max(0, skel.breath) * 0.65 : effort;
 
       let intensityScale = 1.0;
       let opacityScale = 1.0;
@@ -1590,10 +1607,18 @@ export class MannequinStage {
         opacityScale = isSpotlighted ? 1.0 : 0.32;
       }
 
+      const customColor = muscleColors?.[zone];
+
       for (const mat of entry.materials) {
         mat.emissiveIntensity = (0.45 + energy * 1.15) * intensityScale;
         mat.opacity = Math.min(0.96, (0.58 + energy * 0.36) * opacityScale);
-        if (isSpotlighted) {
+        if (customColor === "yellow") {
+          mat.color.set("#facc15");
+          mat.emissive.set("#eab308");
+        } else if (customColor === "red") {
+          mat.color.set("#ef4444");
+          mat.emissive.set("#dc2626");
+        } else if (isSpotlighted) {
           mat.color.set(isBreath ? "#ffb26b" : "#ff6b2b");
           mat.emissive.set(isBreath ? "#fb923c" : "#ff4d12");
         } else {
@@ -1707,7 +1732,7 @@ export class MannequinStage {
 
     this.updateProps(anim.prop, anim.propVariant, skel);
     this.updateSkeletonPose(skel);
-    this.updateMuscles(anim.muscles, spotlightZones, skel);
+    this.updateMuscles(anim.muscles, spotlightZones, skel, anim.muscleColors);
     this.updateCamera(exerciseId, anim, orbitYaw, orbitPitch, rotated90);
 
     this.renderer.render(this.scene, this.camera);
